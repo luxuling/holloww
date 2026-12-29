@@ -50,13 +50,27 @@ jobs:
         with:
           persist-credentials: false
       - name: Install Flutter
-        run: |
-          git clone --quiet --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      - run: flutter pub get --enforce-lockfile
+        run: bash ../.github/install-flutter.sh
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
+
+  # Finds a broken build before a release does. It is slow, so not on every pull request.
+  app-builds:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install Flutter
+        run: bash ../.github/install-flutter.sh --linux
+      - run: flutter build apk --release --target-platform android-arm64
+      - run: flutter build linux --release
 
   image:
     runs-on: ubuntu-latest
