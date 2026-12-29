@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## State
 
-holloww is a Mihon-style manga reader for Android and Linux with library, history and page progress synced between devices. `server/` has accounts, sync and content from the manga sources. `app/` is the Flutter app: accounts, browsing, the reader, library and history work on local data; sync is not built yet.
+holloww is a Mihon-style manga reader for Android and Linux with library, history and page progress synced between devices. `server/` has accounts, sync and content from the manga sources. `app/` is the Flutter app: accounts, browsing, the reader, library, history and sync work.
 
 ## Commands
 
@@ -59,6 +59,8 @@ Flutter app (SQLite, offline-first) -> Caddy -> Bun API -> Neon          account
 - For a single read of the database use a `get...` method of `LibraryService`, not `.first` on a `watch...` stream, which hangs in widget tests.
 - Load remote data with `Loader` or `PagedLoader` from `lib/utils/loaders.dart`. Each belongs to one query: for a new query, dispose it and create another, so late answers are dropped.
 - The reader's long strip (`lib/widgets/reader/strip_view.dart`) computes every page's position from its aspect ratio. Keep it that way: Flutter's normal lists remember old positions, so zooming or late images would move the reader's place.
+- `SyncService` moves data and `SyncController` decides when. A new column in a synced table must be added to the server schema and to the JSON functions in `sync_service.dart`.
+- A library row created only because a chapter was read gets `updated_at` 0, so it can never remove the manga from another device's library.
 - After changing `lib/database/`, raise `schemaVersion`, add an `onUpgrade` step and test it. Devices already hold older databases.
 - `SessionController` owns the signed-in state and opens one database file per user ID. The token lives only in secure storage: `flutter_secure_storage` on Android and our own `linux/runner/secret_store.cc` on Linux, because that plugin crashes the app when no keyring is available.
 - Never run containers on this PC. Development and deployment containers use rootless Podman on the shared homelab host (`ssh albedo`).

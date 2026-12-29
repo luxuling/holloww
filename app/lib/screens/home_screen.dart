@@ -55,6 +55,18 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    widget.account.sync.start();
+  }
+
+  @override
+  void dispose() {
+    widget.account.sync.stop();
+    super.dispose();
+  }
+
   void _select(int index) => setState(() {
     _selected = index;
     _opened.add(index);

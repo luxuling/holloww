@@ -190,6 +190,7 @@ void main() {
       title: 'X',
       coverUrl: null,
     ));
+    server.offline = true;
     await openSettings(tester);
     await tap(tester, 'Sign out');
     expect(find.textContaining('1 change has not synced yet'), findsOneWidget);

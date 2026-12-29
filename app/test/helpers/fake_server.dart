@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
@@ -18,6 +19,8 @@ class _User {
   final String id;
   String password;
   bool verified = false;
+  int seq = 0;
+  final rows = <String, ({int seq, String table, Map<String, Object?> row})>{};
 }
 
 class FakeServer {
@@ -49,6 +52,7 @@ class FakeServer {
 
     requests.add(request.url.path);
     await _gate?.future;
+    if (request.url.path == '/sync') await duringSync?.call();
     if (request.url.path.startsWith('/sources')) return _content(request);
 
     final body = request.body.isEmpty
@@ -70,6 +74,7 @@ class FakeServer {
       '/auth/sign-in/email' when !user!.verified => _fail(403, 'EMAIL_NOT_VERIFIED'),
       '/auth/sign-in/email' => _signIn(email!, user!),
       _ when user == null => _fail(401, 'UNAUTHORIZED'),
+      '/sync' => _sync(user, body),
       '/auth/delete-user' when user.password != body['password'] => _fail(400, 'INVALID_PASSWORD'),
       '/auth/delete-user' => _delete(email!),
       _ => _ok(),
@@ -110,6 +115,52 @@ class FakeServer {
       }),
       200,
       headers: {'set-auth-token': token},
+    );
+  }
+
+  // Called before a sync answers, to change something while the request is on its way.
+  Future<void> Function()? duringSync;
+  int syncStatus = 200;
+  int syncPageSize = 500;
+
+  // Same rules as server/src/services/sync.ts.
+  http.Response _sync(_User user, Map<String, Object?> body) {
+    if (syncStatus != 200) return _fail(syncStatus, 'SYNC');
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final changes = body['changes']! as Map<String, Object?>;
+    for (final table in ['library', 'progress']) {
+      for (final sent in (changes[table]! as List<Object?>).cast<Map<String, Object?>>()) {
+        final key = jsonEncode([table, sent['sourceId'], sent['mangaKey'], sent['chapterKey']]);
+        final row = {...sent, 'updatedAt': min(sent['updatedAt']! as int, now)};
+        final stored = user.rows[key]?.row['updatedAt'] as int?;
+        user.seq++;
+        if (stored == null || (row['updatedAt']! as int) > stored) {
+          user.rows[key] = (seq: user.seq, table: table, row: row);
+        }
+      }
+    }
+
+    final cursor = body['cursor']! as int;
+    final unseen = user.rows.values.where((item) => item.seq > cursor).toList()
+      ..sort((a, b) => a.seq.compareTo(b.seq));
+    final page = unseen.take(syncPageSize).toList();
+
+    return http.Response.bytes(
+      utf8.encode(
+        jsonEncode({
+          'cursor': page.lastOrNull?.seq ?? cursor,
+          'hasMore': unseen.length > page.length,
+          'changes': {
+            for (final table in ['library', 'progress'])
+              table: [
+                for (final item in page)
+                  if (item.table == table) item.row,
+              ],
+          },
+        }),
+      ),
+      200,
     );
   }
 

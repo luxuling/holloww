@@ -72,6 +72,18 @@ class LibraryService {
         ],
       );
 
+  Stream<bool> watchHasUnsynced() => _db
+      .customSelect(
+        '''
+        select exists (select 1 from library where dirty = 1)
+          or exists (select 1 from progress where dirty = 1) as has_unsynced
+        ''',
+        readsFrom: {_db.library, _db.progress},
+      )
+      .watchSingle()
+      .map((row) => row.read<bool>('has_unsynced'))
+      .distinct();
+
   Future<int> countUnsynced() async {
     final library = _db.library.count(where: (row) => row.dirty.equals(true)).getSingle();
     final progress = _db.progress.count(where: (row) => row.dirty.equals(true)).getSingle();
@@ -163,13 +175,11 @@ class LibraryService {
         ReaderSettingsCompanion.insert(sourceId: manga.sourceId, mangaKey: manga.mangaKey, mode: mode),
       );
 
-  // Sites change titles and move covers. Only a manga that is already saved here is updated.
-  Future<void> updateInfo(MangaInfo manga) => _db.transaction(() async {
-    final saved = await _findManga(manga);
-    if (saved == null || (saved.title == manga.title && saved.coverUrl == manga.coverUrl)) return;
-
-    await _saveManga(manga, deleted: saved.deleted);
-  });
+  // Sites change titles and move covers. Each device follows by itself, so this is not an edit to sync.
+  Future<void> updateInfo(MangaInfo manga) =>
+      (_db.update(_db.library)
+            ..where((row) => row.sourceId.equals(manga.sourceId) & row.mangaKey.equals(manga.mangaKey)))
+          .write(LibraryCompanion(title: Value(manga.title), coverUrl: Value(manga.coverUrl)));
 
   Future<void> saveProgress(MangaInfo manga, ChapterInfo chapter, {required int page, required bool read}) =>
       _writeProgress(manga, [
@@ -188,7 +198,7 @@ class LibraryService {
     List<ChapterInfo> chapters,
     ({int lastPage, bool read, int? lastReadAt})? Function(ChapterProgress? previous) change,
   ) => _db.transaction(() async {
-    if (await _findManga(manga) == null) await _saveManga(manga, deleted: true);
+    await _keepForHistory(manga);
 
     final saved = await getAllProgress(manga);
     final rows = <ProgressCompanion>[];
@@ -227,6 +237,23 @@ class LibraryService {
         ..where((row) => row.sourceId.equals(manga.sourceId) & row.mangaKey.equals(manga.mangaKey));
 
   Future<LibraryEntry?> _findManga(MangaInfo manga) => _selectManga(manga).getSingleOrNull();
+
+  // History needs the title and cover of a manga that is not in the library. Time 0 is older than every real edit:
+  // another device may have this manga in its library, which reading a chapter here must not undo.
+  Future<void> _keepForHistory(MangaInfo manga) => _db
+      .into(_db.library)
+      .insert(
+        LibraryCompanion.insert(
+          sourceId: manga.sourceId,
+          mangaKey: manga.mangaKey,
+          title: manga.title,
+          coverUrl: Value(manga.coverUrl),
+          addedAt: _now,
+          updatedAt: 0,
+          deleted: const Value(true),
+        ),
+        mode: InsertMode.insertOrIgnore,
+      );
 
   Future<void> _saveManga(MangaInfo manga, {required bool deleted}) => _db.transaction(() async {
     final previous = await _findManga(manga);

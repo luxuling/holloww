@@ -8,6 +8,8 @@ import 'auth_service.dart';
 import 'content_service.dart';
 import 'library_service.dart';
 import 'session_storage.dart';
+import 'sync_controller.dart';
+import 'sync_service.dart';
 
 sealed class SessionState {
   const SessionState();
@@ -30,11 +32,12 @@ class SignedOut extends SessionState {
 }
 
 class SignedIn extends SessionState {
-  const SignedIn({required this.userId, required this.email, required this.library});
+  const SignedIn({required this.userId, required this.email, required this.library, required this.sync});
 
   final String userId;
   final String email;
   final LibraryService library;
+  final SyncController sync;
 }
 
 abstract interface class UserDatabases {
@@ -111,7 +114,13 @@ class SessionController extends ValueNotifier<SessionState> {
     final database = _databases.open(session.userId);
     _database = database;
     _api.token = session.token;
-    value = SignedIn(userId: session.userId, email: session.email, library: LibraryService(database));
+    final library = LibraryService(database);
+    value = SignedIn(
+      userId: session.userId,
+      email: session.email,
+      library: library,
+      sync: SyncController(SyncService(_api, database), library),
+    );
   }
 
   Future<void> _expire() async {
@@ -125,6 +134,7 @@ class SessionController extends ValueNotifier<SessionState> {
   Future<void> _close(SessionState next) async {
     final database = _database;
     _database = null;
+    if (value case SignedIn(:final sync)) sync.close();
     value = next;
     await database?.close();
   }
