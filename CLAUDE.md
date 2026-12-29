@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## State
 
-holloww is a Mihon-style manga reader for Android and Linux with library, history and page progress synced between devices. Only `server/` exists so far. It runs on Bun, but its auth and `/sync` code are still prototypes that HLW-3 and HLW-4 replace. The Flutter app has not been created yet.
+holloww is a Mihon-style manga reader for Android and Linux with library, history and page progress synced between devices. `server/` runs on Bun, but its auth and `/sync` code are still prototypes that HLW-3 and HLW-4 replace. `app/` is the Flutter app: navigation and the local database work, but it does not talk to the server yet.
 
 ## Commands
 
@@ -21,7 +21,19 @@ bun run dev                    # needs server/.env, see .env.example
 bun run db:push                # applies schema.sql to DATABASE_URL
 ```
 
-Tests get fake environment values from `tests/setup.ts`, so they need no `.env`. Update this section when the Flutter app is created.
+Tests get fake environment values from `tests/setup.ts`, so they need no `.env`.
+
+Run from `app/`. If `flutter` is not found, it is in `~/development/flutter/bin`:
+
+```sh
+flutter run -d linux                                          # or -d <phone id> from `flutter devices`
+flutter test
+flutter test test/services/library_service_test.dart          # one test file
+flutter analyze && dart format lib test
+dart run build_runner build                                   # after changing lib/database/
+flutter build apk --release --target-platform android-arm64
+flutter build linux --release
+```
 
 ## Architecture
 
@@ -36,6 +48,7 @@ Flutter app (SQLite, offline-first) -> Caddy -> Bun API -> Neon          account
 - The API accepts a known source ID plus keys, never a URL to fetch. Each adapter contacts only its own fixed hosts.
 - User data is keyed by `source_id`, `manga_key` and `chapter_key`. Keys never contain a domain, because the sites change theirs.
 - Sync pulls use a per-user server sequence, never timestamps. `updated_at` only decides which edit wins.
+- In the app, screens read drift streams and write through `lib/services/`. Every write must mark its row `dirty` and keep `updated_at` increasing; `LibraryService` does both. A `deleted` library row stays, because history shows its title and cover.
 - Never run containers on this PC. Development and deployment containers use rootless Podman on the shared homelab host (`ssh albedo`).
 
 The pinned Zerouch knowledge pages and ADRs hold the reasoning and details.

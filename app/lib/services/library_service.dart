@@ -1,0 +1,108 @@
+import 'dart:math';
+
+import 'package:drift/drift.dart';
+
+import '../database/app_database.dart';
+
+typedef MangaInfo = ({String sourceId, String mangaKey, String title, String? coverUrl});
+typedef ChapterInfo = ({String key, String name, double number});
+typedef HistoryItem = ({LibraryEntry manga, ChapterProgress progress});
+
+class LibraryService {
+  LibraryService(this._db, {this._clock = DateTime.now});
+
+  final AppDatabase _db;
+  final DateTime Function() _clock;
+
+  int get _now => _clock().millisecondsSinceEpoch;
+
+  // An edit must stay newer than the version it replaces, even when this device's clock is slow.
+  int _editTime(int? previous) => previous == null ? _now : max(_now, previous + 1);
+
+  Stream<List<LibraryEntry>> watchLibrary() =>
+      (_db.select(_db.library)
+            ..where((row) => row.deleted.equals(false))
+            ..orderBy([(row) => OrderingTerm.asc(row.title.lower())]))
+          .watch();
+
+  Stream<List<HistoryItem>> watchHistory({int limit = 200}) {
+    final query =
+        _db.select(_db.progress).join([
+            innerJoin(
+              _db.library,
+              _db.library.sourceId.equalsExp(_db.progress.sourceId) &
+                  _db.library.mangaKey.equalsExp(_db.progress.mangaKey),
+            ),
+          ])
+          ..where(_db.progress.lastReadAt.isNotNull() & _db.progress.deleted.equals(false))
+          ..orderBy([OrderingTerm.desc(_db.progress.lastReadAt)])
+          ..limit(limit);
+
+    return query.watch().map(
+      (rows) => [
+        for (final row in rows) (manga: row.readTable(_db.library), progress: row.readTable(_db.progress)),
+      ],
+    );
+  }
+
+  Future<void> addToLibrary(MangaInfo manga) => _saveManga(manga, deleted: false);
+
+  Future<void> removeFromLibrary(MangaInfo manga) => _saveManga(manga, deleted: true);
+
+  Future<void> saveProgress(MangaInfo manga, ChapterInfo chapter, {required int page, required bool read}) =>
+      _db.transaction(() async {
+        if (await _findManga(manga) == null) await _saveManga(manga, deleted: true);
+
+        final previous =
+            await (_db.select(_db.progress)..where(
+                  (row) =>
+                      row.sourceId.equals(manga.sourceId) &
+                      row.mangaKey.equals(manga.mangaKey) &
+                      row.chapterKey.equals(chapter.key),
+                ))
+                .getSingleOrNull();
+
+        await _db
+            .into(_db.progress)
+            .insertOnConflictUpdate(
+              ProgressCompanion.insert(
+                sourceId: manga.sourceId,
+                mangaKey: manga.mangaKey,
+                chapterKey: chapter.key,
+                chapterName: chapter.name,
+                chapterNumber: chapter.number,
+                lastPage: Value(page),
+                read: Value(read || (previous?.read ?? false)),
+                lastReadAt: Value(_now),
+                updatedAt: _editTime(previous?.updatedAt),
+                deleted: const Value(false),
+                dirty: const Value(true),
+              ),
+            );
+      });
+
+  Future<LibraryEntry?> _findManga(MangaInfo manga) =>
+      (_db.select(_db.library)
+            ..where((row) => row.sourceId.equals(manga.sourceId) & row.mangaKey.equals(manga.mangaKey)))
+          .getSingleOrNull();
+
+  Future<void> _saveManga(MangaInfo manga, {required bool deleted}) => _db.transaction(() async {
+    final previous = await _findManga(manga);
+    final keepsAddedAt = previous != null && (deleted || !previous.deleted);
+
+    await _db
+        .into(_db.library)
+        .insertOnConflictUpdate(
+          LibraryCompanion.insert(
+            sourceId: manga.sourceId,
+            mangaKey: manga.mangaKey,
+            title: manga.title,
+            coverUrl: Value(manga.coverUrl),
+            addedAt: keepsAddedAt ? previous.addedAt : _now,
+            updatedAt: _editTime(previous?.updatedAt),
+            deleted: Value(deleted),
+            dirty: const Value(true),
+          ),
+        );
+  });
+}
