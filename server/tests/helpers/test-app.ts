@@ -1,0 +1,83 @@
+import { pool } from '../../src/db.ts'
+import { createApp } from '../../src/app.ts'
+import { createAuth } from '../../src/services/auth.ts'
+import type { Email } from '../../src/services/email.ts'
+import { migrate } from '../../src/services/migrations.ts'
+
+export const password = 'correct horse battery'
+
+interface PostOptions {
+  token?: string
+  ip?: string
+}
+
+export const resetDatabase = async () => {
+  await pool.query('select 1').catch((cause: unknown) => {
+    throw new Error('test database is not running, start it with: bun run db:test', { cause })
+  })
+  await pool.query('drop schema public cascade; create schema public')
+  await migrate(pool)
+}
+
+export const createTestApp = ({ signupOpen = true, sendEmail }: { signupOpen?: boolean; sendEmail?: () => Promise<void> } = {}) => {
+  const emails: Email[] = []
+  const app = createApp(
+    createAuth({
+      pool,
+      secret: 'test-secret-that-is-at-least-32-chars-long',
+      publicUrl: 'http://localhost:8787',
+      signupOpen,
+      sendEmail: sendEmail ?? (async (email) => void emails.push(email)),
+    }),
+  )
+  let requests = 0
+
+  const post = (path: string, body: object, { token, ip = `10.0.${requests >> 8}.${requests++ & 255}` }: PostOptions = {}) =>
+    app.request(path, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Forwarded-For': ip,
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+      body: JSON.stringify(body),
+    })
+
+  const getMe = (authorization?: string) =>
+    app.request('/me', { headers: authorization ? { Authorization: authorization } : {} })
+
+  const lastCode = (email: string) => {
+    const code = emails.findLast((sent) => sent.to === email)?.text.match(/^\d{6}$/m)?.[0]
+    if (!code) throw new Error(`no code was sent to ${email}`)
+
+    return code
+  }
+
+  const signUp = (email: string, secret = password) =>
+    post('/auth/sign-up/email', { email, password: secret, name: 'Reader' })
+
+  const requestCode = (email: string) => post('/auth/email-otp/request-password-reset', { email })
+
+  const setPassword = (email: string, otp: string, newPassword = password) =>
+    post('/auth/email-otp/reset-password', { email, otp, password: newPassword })
+
+  const signIn = (email: string, secret = password) => post('/auth/sign-in/email', { email, password: secret })
+
+  const getToken = async (email: string) => {
+    const res = await signIn(email)
+    const token = res.headers.get('set-auth-token')
+    if (!token) throw new Error(`sign-in failed: ${await res.text()}`)
+
+    return token
+  }
+
+  const createUser = async (email: string) => {
+    await signUp(email)
+    await requestCode(email)
+    await setPassword(email, lastCode(email))
+
+    return getToken(email)
+  }
+
+  return { app, emails, post, getMe, lastCode, signUp, requestCode, setPassword, signIn, getToken, createUser }
+}

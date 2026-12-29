@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## State
 
-holloww is a Mihon-style manga reader for Android and Linux with library, history and page progress synced between devices. `server/` runs on Bun, but its auth and `/sync` code are still prototypes that HLW-3 and HLW-4 replace. `app/` is the Flutter app: navigation and the local database work, but it does not talk to the server yet.
+holloww is a Mihon-style manga reader for Android and Linux with library, history and page progress synced between devices. `server/` has accounts and the manga sources, but no sync (HLW-4) or content routes (HLW-5) yet. `app/` is the Flutter app: navigation and the local database work, but it does not talk to the server yet.
 
 ## Commands
 
@@ -12,16 +12,17 @@ Run from `server/`:
 
 ```sh
 bun install
+bun run db:test                # start the test Postgres on albedo and its SSH tunnel
 bun test                       # all tests
-bun test tests/auth.test.ts    # one test file
+bun test tests/app.test.ts     # one test file
 bun run typecheck
 bun run sources:check                    # test every manga source against the live sites
 bun run sources:check --record kiryuu    # same for one source, and refresh its test fixture
 bun run dev                    # needs server/.env, see .env.example
-bun run db:push                # applies schema.sql to DATABASE_URL
+bun run db:migrate             # applies new files in migrations/ to DATABASE_URL
 ```
 
-Tests get fake environment values from `tests/setup.ts`, so they need no `.env`.
+Tests get their environment from `tests/setup.ts`, so they need no `.env`. Account and migration tests wipe the test database on albedo; the rest run without it.
 
 Run from `app/`. If `flutter` is not found, it is in `~/development/flutter/bin`:
 
@@ -47,6 +48,8 @@ Flutter app (SQLite, offline-first) -> Caddy -> Bun API -> Neon          account
 - To add a source: write `src/sources/<id>.ts` with `defineSource`, add it to `src/sources/index.ts`, then record its fixture. The shared contract in `tests/sources/` tests it automatically. Adapters contain only what is specific to their site; rate limits, timeouts, redirects, key and result checks, and errors live in `define-source.ts` and `utils/site-client.ts`.
 - The API accepts a known source ID plus keys, never a URL to fetch. Each adapter contacts only its own fixed hosts.
 - User data is keyed by `source_id`, `manga_key` and `chapter_key`. Keys never contain a domain, because the sites change theirs.
+- Accounts use Better Auth. `src/app.ts` exposes only listed auth endpoints. Signup must finish with the emailed-code password reset, never with plain email verification, which allows account takeover.
+- Every table with user data needs `user_id` referencing `"user"` with `on delete cascade`; a test enforces it.
 - Sync pulls use a per-user server sequence, never timestamps. `updated_at` only decides which edit wins.
 - In the app, screens read drift streams and write through `lib/services/`. Every write must mark its row `dirty` and keep `updated_at` increasing; `LibraryService` does both. A `deleted` library row stays, because history shows its title and cover.
 - Never run containers on this PC. Development and deployment containers use rootless Podman on the shared homelab host (`ssh albedo`).
