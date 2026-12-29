@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
+import '../models/reader_mode.dart';
 
 typedef MangaInfo = ({String sourceId, String mangaKey, String title, String? coverUrl});
 typedef ChapterInfo = ({String key, String name, double number});
@@ -61,6 +62,22 @@ class LibraryService {
 
   Stream<Map<String, ChapterProgress>> watchProgress(MangaInfo manga) =>
       _selectProgress(manga).watch().map((rows) => {for (final row in rows) row.chapterKey: row});
+
+  Future<ChapterProgress?> getProgress(MangaInfo manga, String chapterKey) =>
+      (_selectProgress(manga)..where((row) => row.chapterKey.equals(chapterKey))).getSingleOrNull();
+
+  Future<ReaderMode?> getReaderMode(MangaInfo manga) async {
+    final query = _db.select(_db.readerSettings)
+      ..where((row) => row.sourceId.equals(manga.sourceId) & row.mangaKey.equals(manga.mangaKey));
+
+    return (await query.getSingleOrNull())?.mode;
+  }
+
+  Future<void> setReaderMode(MangaInfo manga, ReaderMode mode) => _db
+      .into(_db.readerSettings)
+      .insertOnConflictUpdate(
+        ReaderSettingsCompanion.insert(sourceId: manga.sourceId, mangaKey: manga.mangaKey, mode: mode),
+      );
 
   // Sites change titles and move covers. Only a manga that is already saved here is updated.
   Future<void> updateInfo(MangaInfo manga) => _db.transaction(() async {

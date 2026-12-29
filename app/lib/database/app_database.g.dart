@@ -1257,12 +1257,241 @@ class SyncCursorsCompanion extends UpdateCompanion<SyncCursor> {
   }
 }
 
+class $ReaderSettingsTable extends ReaderSettings with TableInfo<$ReaderSettingsTable, ReaderSetting> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReaderSettingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sourceIdMeta = const VerificationMeta('sourceId');
+  @override
+  late final GeneratedColumn<String> sourceId = GeneratedColumn<String>(
+    'source_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mangaKeyMeta = const VerificationMeta('mangaKey');
+  @override
+  late final GeneratedColumn<String> mangaKey = GeneratedColumn<String>(
+    'manga_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<ReaderMode, String> mode = GeneratedColumn<String>(
+    'mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<ReaderMode>($ReaderSettingsTable.$convertermode);
+  @override
+  List<GeneratedColumn> get $columns => [sourceId, mangaKey, mode];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reader_settings';
+  @override
+  VerificationContext validateIntegrity(Insertable<ReaderSetting> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('source_id')) {
+      context.handle(_sourceIdMeta, sourceId.isAcceptableOrUnknown(data['source_id']!, _sourceIdMeta));
+    } else if (isInserting) {
+      context.missing(_sourceIdMeta);
+    }
+    if (data.containsKey('manga_key')) {
+      context.handle(_mangaKeyMeta, mangaKey.isAcceptableOrUnknown(data['manga_key']!, _mangaKeyMeta));
+    } else if (isInserting) {
+      context.missing(_mangaKeyMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sourceId, mangaKey};
+  @override
+  ReaderSetting map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReaderSetting(
+      sourceId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}source_id'])!,
+      mangaKey: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}manga_key'])!,
+      mode: $ReaderSettingsTable.$convertermode.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}mode'])!,
+      ),
+    );
+  }
+
+  @override
+  $ReaderSettingsTable createAlias(String alias) {
+    return $ReaderSettingsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<ReaderMode, String, String> $convertermode = const EnumNameConverter<ReaderMode>(
+    ReaderMode.values,
+  );
+}
+
+class ReaderSetting extends DataClass implements Insertable<ReaderSetting> {
+  final String sourceId;
+  final String mangaKey;
+  final ReaderMode mode;
+  const ReaderSetting({required this.sourceId, required this.mangaKey, required this.mode});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['source_id'] = Variable<String>(sourceId);
+    map['manga_key'] = Variable<String>(mangaKey);
+    {
+      map['mode'] = Variable<String>($ReaderSettingsTable.$convertermode.toSql(mode));
+    }
+    return map;
+  }
+
+  ReaderSettingsCompanion toCompanion(bool nullToAbsent) {
+    return ReaderSettingsCompanion(sourceId: Value(sourceId), mangaKey: Value(mangaKey), mode: Value(mode));
+  }
+
+  factory ReaderSetting.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReaderSetting(
+      sourceId: serializer.fromJson<String>(json['sourceId']),
+      mangaKey: serializer.fromJson<String>(json['mangaKey']),
+      mode: $ReaderSettingsTable.$convertermode.fromJson(serializer.fromJson<String>(json['mode'])),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sourceId': serializer.toJson<String>(sourceId),
+      'mangaKey': serializer.toJson<String>(mangaKey),
+      'mode': serializer.toJson<String>($ReaderSettingsTable.$convertermode.toJson(mode)),
+    };
+  }
+
+  ReaderSetting copyWith({String? sourceId, String? mangaKey, ReaderMode? mode}) => ReaderSetting(
+    sourceId: sourceId ?? this.sourceId,
+    mangaKey: mangaKey ?? this.mangaKey,
+    mode: mode ?? this.mode,
+  );
+  ReaderSetting copyWithCompanion(ReaderSettingsCompanion data) {
+    return ReaderSetting(
+      sourceId: data.sourceId.present ? data.sourceId.value : this.sourceId,
+      mangaKey: data.mangaKey.present ? data.mangaKey.value : this.mangaKey,
+      mode: data.mode.present ? data.mode.value : this.mode,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReaderSetting(')
+          ..write('sourceId: $sourceId, ')
+          ..write('mangaKey: $mangaKey, ')
+          ..write('mode: $mode')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(sourceId, mangaKey, mode);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReaderSetting &&
+          other.sourceId == this.sourceId &&
+          other.mangaKey == this.mangaKey &&
+          other.mode == this.mode);
+}
+
+class ReaderSettingsCompanion extends UpdateCompanion<ReaderSetting> {
+  final Value<String> sourceId;
+  final Value<String> mangaKey;
+  final Value<ReaderMode> mode;
+  final Value<int> rowid;
+  const ReaderSettingsCompanion({
+    this.sourceId = const Value.absent(),
+    this.mangaKey = const Value.absent(),
+    this.mode = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ReaderSettingsCompanion.insert({
+    required String sourceId,
+    required String mangaKey,
+    required ReaderMode mode,
+    this.rowid = const Value.absent(),
+  }) : sourceId = Value(sourceId),
+       mangaKey = Value(mangaKey),
+       mode = Value(mode);
+  static Insertable<ReaderSetting> custom({
+    Expression<String>? sourceId,
+    Expression<String>? mangaKey,
+    Expression<String>? mode,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (sourceId != null) 'source_id': sourceId,
+      if (mangaKey != null) 'manga_key': mangaKey,
+      if (mode != null) 'mode': mode,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ReaderSettingsCompanion copyWith({
+    Value<String>? sourceId,
+    Value<String>? mangaKey,
+    Value<ReaderMode>? mode,
+    Value<int>? rowid,
+  }) {
+    return ReaderSettingsCompanion(
+      sourceId: sourceId ?? this.sourceId,
+      mangaKey: mangaKey ?? this.mangaKey,
+      mode: mode ?? this.mode,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sourceId.present) {
+      map['source_id'] = Variable<String>(sourceId.value);
+    }
+    if (mangaKey.present) {
+      map['manga_key'] = Variable<String>(mangaKey.value);
+    }
+    if (mode.present) {
+      map['mode'] = Variable<String>($ReaderSettingsTable.$convertermode.toSql(mode.value));
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReaderSettingsCompanion(')
+          ..write('sourceId: $sourceId, ')
+          ..write('mangaKey: $mangaKey, ')
+          ..write('mode: $mode, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $LibraryTable library = $LibraryTable(this);
   late final $ProgressTable progress = $ProgressTable(this);
   late final $SyncCursorsTable syncCursors = $SyncCursorsTable(this);
+  late final $ReaderSettingsTable readerSettings = $ReaderSettingsTable(this);
   late final Index progressLastReadAt = Index(
     'progress_last_read_at',
     'CREATE INDEX progress_last_read_at ON progress (last_read_at)',
@@ -1271,7 +1500,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [library, progress, syncCursors, progressLastReadAt];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    library,
+    progress,
+    syncCursors,
+    readerSettings,
+    progressLastReadAt,
+  ];
 }
 
 typedef $$LibraryTableCreateCompanionBuilder = LibraryCompanion Function({
@@ -1886,6 +2121,141 @@ typedef $$SyncCursorsTableProcessedTableManager =
       SyncCursor,
       PrefetchHooks Function()
     >;
+typedef $$ReaderSettingsTableCreateCompanionBuilder = ReaderSettingsCompanion Function({
+  required String sourceId,
+  required String mangaKey,
+  required ReaderMode mode,
+  Value<int> rowid,
+});
+typedef $$ReaderSettingsTableUpdateCompanionBuilder = ReaderSettingsCompanion Function({
+  Value<String> sourceId,
+  Value<String> mangaKey,
+  Value<ReaderMode> mode,
+  Value<int> rowid,
+});
+
+class $$ReaderSettingsTableFilterComposer extends Composer<_$AppDatabase, $ReaderSettingsTable> {
+  $$ReaderSettingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get sourceId =>
+      $composableBuilder(column: $table.sourceId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get mangaKey =>
+      $composableBuilder(column: $table.mangaKey, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<ReaderMode, ReaderMode, String> get mode =>
+      $composableBuilder(column: $table.mode, builder: (column) => ColumnWithTypeConverterFilters(column));
+}
+
+class $$ReaderSettingsTableOrderingComposer extends Composer<_$AppDatabase, $ReaderSettingsTable> {
+  $$ReaderSettingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get sourceId =>
+      $composableBuilder(column: $table.sourceId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get mangaKey =>
+      $composableBuilder(column: $table.mangaKey, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get mode =>
+      $composableBuilder(column: $table.mode, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ReaderSettingsTableAnnotationComposer extends Composer<_$AppDatabase, $ReaderSettingsTable> {
+  $$ReaderSettingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get sourceId =>
+      $composableBuilder(column: $table.sourceId, builder: (column) => column);
+
+  GeneratedColumn<String> get mangaKey =>
+      $composableBuilder(column: $table.mangaKey, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<ReaderMode, String> get mode =>
+      $composableBuilder(column: $table.mode, builder: (column) => column);
+}
+
+class $$ReaderSettingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ReaderSettingsTable,
+          ReaderSetting,
+          $$ReaderSettingsTableFilterComposer,
+          $$ReaderSettingsTableOrderingComposer,
+          $$ReaderSettingsTableAnnotationComposer,
+          $$ReaderSettingsTableCreateCompanionBuilder,
+          $$ReaderSettingsTableUpdateCompanionBuilder,
+          (ReaderSetting, BaseReferences<_$AppDatabase, $ReaderSettingsTable, ReaderSetting>),
+          ReaderSetting,
+          PrefetchHooks Function()
+        > {
+  $$ReaderSettingsTableTableManager(_$AppDatabase db, $ReaderSettingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$ReaderSettingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$ReaderSettingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$ReaderSettingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> sourceId = const Value.absent(),
+            Value<String> mangaKey = const Value.absent(),
+            Value<ReaderMode> mode = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => ReaderSettingsCompanion(sourceId: sourceId, mangaKey: mangaKey, mode: mode, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String sourceId,
+                required String mangaKey,
+                required ReaderMode mode,
+                Value<int> rowid = const Value.absent(),
+              }) => ReaderSettingsCompanion.insert(
+                sourceId: sourceId,
+                mangaKey: mangaKey,
+                mode: mode,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ReaderSettingsTable, ReaderSetting>(table),
+                  BaseReferences<_$AppDatabase, $ReaderSettingsTable, ReaderSetting>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ReaderSettingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ReaderSettingsTable,
+      ReaderSetting,
+      $$ReaderSettingsTableFilterComposer,
+      $$ReaderSettingsTableOrderingComposer,
+      $$ReaderSettingsTableAnnotationComposer,
+      $$ReaderSettingsTableCreateCompanionBuilder,
+      $$ReaderSettingsTableUpdateCompanionBuilder,
+      (ReaderSetting, BaseReferences<_$AppDatabase, $ReaderSettingsTable, ReaderSetting>),
+      ReaderSetting,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -1893,4 +2263,6 @@ class $AppDatabaseManager {
   $$LibraryTableTableManager get library => $$LibraryTableTableManager(_db, _db.library);
   $$ProgressTableTableManager get progress => $$ProgressTableTableManager(_db, _db.progress);
   $$SyncCursorsTableTableManager get syncCursors => $$SyncCursorsTableTableManager(_db, _db.syncCursors);
+  $$ReaderSettingsTableTableManager get readerSettings =>
+      $$ReaderSettingsTableTableManager(_db, _db.readerSettings);
 }

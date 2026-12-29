@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## State
 
-holloww is a Mihon-style manga reader for Android and Linux with library, history and page progress synced between devices. `server/` has accounts, sync and content from the manga sources. `app/` is the Flutter app: accounts, browsing, manga details and the local library work; reading and sync are not built yet.
+holloww is a Mihon-style manga reader for Android and Linux with library, history and page progress synced between devices. `server/` has accounts, sync and content from the manga sources. `app/` is the Flutter app: accounts, browsing, the reader and the local library work; sync is not built yet.
 
 ## Commands
 
@@ -57,6 +57,8 @@ Flutter app (SQLite, offline-first) -> Caddy -> Bun API -> Neon          account
 - Sync pulls use a per-user server sequence, never timestamps. `updated_at` only decides which edit wins. The sequence must be reserved inside the same transaction as the rows, or devices skip changes.
 - In the app, screens read drift streams and write through `lib/services/`. Every write must mark its row `dirty` and keep `updated_at` increasing; `LibraryService` does both. A `deleted` library row stays, because history shows its title and cover.
 - Load remote data with `Loader` or `PagedLoader` from `lib/utils/loaders.dart`. Each belongs to one query: for a new query, dispose it and create another, so late answers are dropped.
+- The reader's long strip (`lib/widgets/reader/strip_view.dart`) computes every page's position from its aspect ratio. Keep it that way: Flutter's normal lists remember old positions, so zooming or late images would move the reader's place.
+- After changing `lib/database/`, raise `schemaVersion`, add an `onUpgrade` step and test it. Devices already hold older databases.
 - `SessionController` owns the signed-in state and opens one database file per user ID. The token lives only in secure storage: `flutter_secure_storage` on Android and our own `linux/runner/secret_store.cc` on Linux, because that plugin crashes the app when no keyring is available.
 - Never run containers on this PC. Development and deployment containers use rootless Podman on the shared homelab host (`ssh albedo`).
 

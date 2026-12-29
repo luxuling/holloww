@@ -7,6 +7,7 @@ import '../services/library_service.dart';
 import '../utils/loaders.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/load_error.dart';
+import 'reader_screen.dart';
 
 const _maxContentWidth = 840.0;
 
@@ -47,6 +48,18 @@ class _MangaScreenState extends State<MangaScreen> {
 
     return details;
   }
+
+  void _read(List<Chapter> chapters, int index) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => ReaderScreen(
+        manga: _manga,
+        chapters: chapters,
+        initialIndex: index,
+        content: widget.content,
+        library: widget.library,
+      ),
+    ),
+  );
 
   Future<void> _mark(List<Chapter> chapters, {required bool read}) => widget.library.markChapters(_manga, [
     for (final chapter in chapters) (key: chapter.key, name: chapter.name, number: chapter.number),
@@ -171,6 +184,7 @@ class _MangaScreenState extends State<MangaScreen> {
           itemCount: chapters.length,
           itemBuilder: (context, index) => _ChapterTile(
             chapter: chapters[index],
+            onOpen: () => _read(chapters, index),
             progress: progress[chapters[index].key],
             onMark: (read) => _mark([chapters[index]], read: read),
             onMarkEarlier: () => _mark(chapters.sublist(index), read: true),
@@ -221,12 +235,14 @@ class _ChapterTile extends StatelessWidget {
   const _ChapterTile({
     required this.chapter,
     required this.progress,
+    required this.onOpen,
     required this.onMark,
     required this.onMarkEarlier,
   });
 
   final Chapter chapter;
   final ChapterProgress? progress;
+  final VoidCallback onOpen;
   final ValueChanged<bool> onMark;
   final VoidCallback onMarkEarlier;
 
@@ -242,6 +258,7 @@ class _ChapterTile extends StatelessWidget {
     ];
 
     return ListTile(
+      onTap: onOpen,
       title: Text(chapter.name),
       subtitle: facts.isEmpty ? null : Text(facts.join(', ')),
       textColor: isRead ? colors.onSurfaceVariant : null,

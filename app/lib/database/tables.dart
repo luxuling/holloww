@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../models/reader_mode.dart';
+
 class StringListConverter extends TypeConverter<List<String>, String> {
   const StringListConverter();
 
@@ -54,4 +56,14 @@ class SyncCursors extends Table {
 
   @override
   Set<Column<Object>> get primaryKey => {id};
+}
+
+// Stays on this device, because a phone and a desktop suit different modes.
+class ReaderSettings extends Table {
+  TextColumn get sourceId => text()();
+  TextColumn get mangaKey => text()();
+  TextColumn get mode => textEnum<ReaderMode>()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {sourceId, mangaKey};
 }
