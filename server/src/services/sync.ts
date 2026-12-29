@@ -10,6 +10,11 @@ import {
 } from '../types/sync.ts'
 import { withTransaction } from '../utils/transaction.ts'
 
+const MAX_STORED_LIBRARY = 5_000
+const MAX_STORED_PROGRESS = 50_000
+
+export class StorageFullError extends Error {}
+
 type PulledRow = { seq: number } & (
   | { kind: 'library'; row: LibraryEntry }
   | { kind: 'progress'; row: ChapterProgress }
@@ -77,6 +82,18 @@ const pushProgress = (client: PoolClient, userId: string, rows: ChapterProgress[
     [userId, JSON.stringify(rows), firstSeq, now],
   )
 
+// Deleted rows count too, because they stay stored for the user's other devices.
+const checkStorage = async (client: PoolClient, userId: string) => {
+  const { rows } = await client.query<{ library: number; progress: number }>(
+    `select (select count(*) from library where user_id = $1) as library,
+       (select count(*) from progress where user_id = $1) as progress`,
+    [userId],
+  )
+  if (rows.some(({ library, progress }) => library > MAX_STORED_LIBRARY || progress > MAX_STORED_PROGRESS)) {
+    throw new StorageFullError()
+  }
+}
+
 const push = (pool: Pool, userId: string, { library, progress }: SyncChanges) =>
   withTransaction(pool, async (client) => {
     const firstSeq = await reserveSequence(client, userId, library.length + progress.length)
@@ -85,6 +102,7 @@ const push = (pool: Pool, userId: string, { library, progress }: SyncChanges) =>
     const now = Date.now()
     await pushLibrary(client, userId, library, firstSeq, now)
     await pushProgress(client, userId, progress, firstSeq + library.length, now)
+    await checkStorage(client, userId)
   })
 
 const pull = async (pool: Pool, userId: string, cursor: number): Promise<SyncResponse> => {

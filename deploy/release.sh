@@ -74,6 +74,7 @@ start_container() {
   podman run --detach --init --name "$container" --restart=always --memory 256m \
     --publish "127.0.0.1:$port:$port" --env-file "$app_dir/.env.next" \
     --env NODE_ENV=production --env "PORT=$port" --env PUBLIC_URL=https://holloww-api.lxuu.dev \
+    --log-driver k8s-file --log-opt max-size=10m \
     --health-cmd "$health_command" --health-interval 60s --health-timeout 10s --health-start-period 30s \
     "$image" >/dev/null
 }

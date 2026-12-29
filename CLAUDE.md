@@ -20,6 +20,7 @@ bun run sources:check                    # test every manga source against the l
 bun run sources:check --record kiryuu    # same for one source, and refresh its test fixture
 bun run dev                    # needs server/.env, see .env.example
 bun run db:migrate             # applies new files in migrations/ to DATABASE_URL
+bun scripts/admin.ts           # open or close signup, block or unblock a user; prints its usage
 ```
 
 Tests get their environment from `tests/setup.ts`, so they need no `.env`. Account, sync and migration tests wipe the test database on albedo; the rest run without it.
@@ -59,6 +60,9 @@ Flutter app (SQLite, offline-first) -> Cloudflare Tunnel -> Bun API -> Neon     
 - `src/routes/sources.ts` works for every registered source; adding one needs no route changes. Responses are cached in memory as JSON text.
 - User data is keyed by `source_id`, `manga_key` and `chapter_key`. Keys never contain a domain, because the sites change theirs.
 - Accounts use Better Auth. `src/app.ts` exposes only listed auth endpoints. Signup must finish with the emailed-code password reset, never with plain email verification, which allows account takeover.
+- Signup is open or closed by a row in the `settings` table, not by an environment variable. A migration starts it closed.
+- Limits: Better Auth counts per address, `services/auth.ts` per email, and `limitUser` per user. Per-email limits must treat unknown emails exactly like real ones, or they reveal who has an account.
+- Log errors with `logError`, never `console.error(error)`: database and source errors contain emails, rows and what people read.
 - Every table with user data needs `user_id` referencing `"user"` with `on delete cascade`; a test enforces it.
 - Sync pulls use a per-user server sequence, never timestamps. `updated_at` only decides which edit wins. The sequence must be reserved inside the same transaction as the rows, or devices skip changes.
 - In the app, screens read drift streams and write through `lib/services/`. Every write must mark its row `dirty` and keep `updated_at` increasing; `LibraryService` does both. A `deleted` library row stays, because history shows its title and cover.

@@ -25,5 +25,8 @@ export const createResendSender =
       signal: AbortSignal.timeout(10_000),
     })
 
-    if (!res.ok) throw new Error(`email provider returned ${res.status}: ${await res.text()}`)
+    if (!res.ok) {
+      const reason = (await res.text()).replaceAll(/[^\s"'<>()]+@[^\s"'<>()]+/g, '[address]')
+      throw new Error(`email provider returned ${res.status}: ${reason}`)
+    }
   }
