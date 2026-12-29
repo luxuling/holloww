@@ -1,7 +1,10 @@
 import { Hono } from 'hono'
+import { HTTPException } from 'hono/http-exception'
+import type { Pool } from 'pg'
 import { ZodError } from 'zod'
 
 import { requireUser } from './middleware/require-user.ts'
+import { createSyncRoute } from './routes/sync.ts'
 import type { Auth } from './services/auth.ts'
 
 // NOTE: Better Auth has more endpoints, including ones that create accounts. Expose only what the app uses.
@@ -15,7 +18,7 @@ const authEndpoints = [
   'POST /auth/delete-user',
 ]
 
-export const createApp = (auth: Auth) => {
+export const createApp = (auth: Auth, pool: Pool) => {
   const app = new Hono()
 
   app.get('/health', (c) => c.json({ ok: true }))
@@ -26,10 +29,14 @@ export const createApp = (auth: Auth) => {
 
   app.get('/me', requireUser(auth), (c) => c.json({ id: c.get('userId') }))
 
+  app.route('/', createSyncRoute(auth, pool))
+
   app.notFound((c) => c.json({ error: 'not found' }, 404))
 
   app.onError((error, c) => {
     if (error instanceof ZodError) return c.json({ error: error.issues }, 400)
+    if (error instanceof SyntaxError) return c.json({ error: 'invalid JSON' }, 400)
+    if (error instanceof HTTPException) return c.json({ error: error.message }, error.status)
 
     console.error(error)
 

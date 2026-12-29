@@ -17,6 +17,6 @@ const auth = createAuth({
   sendEmail,
 })
 
-const server = Bun.serve({ fetch: createApp(auth).fetch, port: env.PORT })
+const server = Bun.serve({ fetch: createApp(auth, pool).fetch, port: env.PORT })
 
 console.log(`holloww server on ${server.url}, signup ${env.SIGNUP_OPEN ? 'open' : 'closed'}`)

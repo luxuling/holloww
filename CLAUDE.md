@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## State
 
-holloww is a Mihon-style manga reader for Android and Linux with library, history and page progress synced between devices. `server/` has accounts and the manga sources, but no sync (HLW-4) or content routes (HLW-5) yet. `app/` is the Flutter app: navigation and the local database work, but it does not talk to the server yet.
+holloww is a Mihon-style manga reader for Android and Linux with library, history and page progress synced between devices. `server/` has accounts, the manga sources and sync, but no content routes (HLW-5) yet. `app/` is the Flutter app: navigation and the local database work, but it does not talk to the server yet.
 
 ## Commands
 
@@ -22,7 +22,7 @@ bun run dev                    # needs server/.env, see .env.example
 bun run db:migrate             # applies new files in migrations/ to DATABASE_URL
 ```
 
-Tests get their environment from `tests/setup.ts`, so they need no `.env`. Account and migration tests wipe the test database on albedo; the rest run without it.
+Tests get their environment from `tests/setup.ts`, so they need no `.env`. Account, sync and migration tests wipe the test database on albedo; the rest run without it.
 
 Run from `app/`. If `flutter` is not found, it is in `~/development/flutter/bin`:
 
@@ -50,7 +50,7 @@ Flutter app (SQLite, offline-first) -> Caddy -> Bun API -> Neon          account
 - User data is keyed by `source_id`, `manga_key` and `chapter_key`. Keys never contain a domain, because the sites change theirs.
 - Accounts use Better Auth. `src/app.ts` exposes only listed auth endpoints. Signup must finish with the emailed-code password reset, never with plain email verification, which allows account takeover.
 - Every table with user data needs `user_id` referencing `"user"` with `on delete cascade`; a test enforces it.
-- Sync pulls use a per-user server sequence, never timestamps. `updated_at` only decides which edit wins.
+- Sync pulls use a per-user server sequence, never timestamps. `updated_at` only decides which edit wins. The sequence must be reserved inside the same transaction as the rows, or devices skip changes.
 - In the app, screens read drift streams and write through `lib/services/`. Every write must mark its row `dirty` and keep `updated_at` increasing; `LibraryService` does both. A `deleted` library row stays, because history shows its title and cover.
 - Never run containers on this PC. Development and deployment containers use rootless Podman on the shared homelab host (`ssh albedo`).
 

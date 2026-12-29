@@ -1,6 +1,9 @@
-import { Pool } from 'pg'
+import { Pool, types } from 'pg'
 
 import { env } from './env.ts'
+
+// Postgres bigint arrives as text by default. Ours are timestamps and counters, which fit in a number.
+types.setTypeParser(types.builtins.INT8, Number)
 
 export const pool = new Pool({ connectionString: env.DATABASE_URL, max: 10 })
 

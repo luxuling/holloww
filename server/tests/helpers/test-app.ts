@@ -6,6 +6,9 @@ import { migrate } from '../../src/services/migrations.ts'
 
 export const password = 'correct horse battery'
 
+// Better Auth counts requests per address across all app instances, so every request gets a new one.
+let requests = 0
+
 interface PostOptions {
   token?: string
   ip?: string
@@ -29,9 +32,8 @@ export const createTestApp = ({ signupOpen = true, sendEmail }: { signupOpen?: b
       signupOpen,
       sendEmail: sendEmail ?? (async (email) => void emails.push(email)),
     }),
+    pool,
   )
-  let requests = 0
-
   const post = (path: string, body: object, { token, ip = `10.0.${requests >> 8}.${requests++ & 255}` }: PostOptions = {}) =>
     app.request(path, {
       method: 'POST',
