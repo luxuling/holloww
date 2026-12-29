@@ -5,14 +5,20 @@ import { SourceError } from './source-error.ts'
 const TIMEOUT_MS = 15_000
 const MAX_QUEUE_MS = 10_000
 const MAX_REDIRECTS = 3
-const MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+const MAX_RESPONSE_BYTES = 32 * 1024 * 1024
 const USER_AGENT =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'
+
+export interface Relay {
+  url: string
+  token: string
+}
 
 interface SiteClientOptions {
   sourceId: string
   baseUrl: string
   requestsPerSecond: number
+  relay?: Relay
 }
 
 type Query = Record<string, string | number | string[]>
@@ -54,24 +60,32 @@ const createRateLimiter = (sourceId: string, requestsPerSecond: number) => {
   }
 }
 
-export const createSiteClient = ({ sourceId, baseUrl, requestsPerSecond }: SiteClientOptions) => {
+export const createSiteClient = ({ sourceId, baseUrl, requestsPerSecond, relay }: SiteClientOptions) => {
   const waitForSlot = createRateLimiter(sourceId, requestsPerSecond)
   const { origin } = new URL(baseUrl)
 
   const send = async (url: URL, form?: FormData) => {
     await waitForSlot()
 
-    try {
-      return await fetch(url, {
-        method: form ? 'POST' : 'GET',
-        body: form,
-        headers: { 'User-Agent': USER_AGENT },
-        redirect: 'manual',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      })
-    } catch (cause) {
+    const res = await fetch(relay?.url ?? url, {
+      method: form ? 'POST' : 'GET',
+      body: form,
+      headers: {
+        'User-Agent': USER_AGENT,
+        ...(relay && { 'X-Relay-Url': url.href, 'X-Relay-Token': relay.token }),
+      },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }).catch((cause: unknown) => {
       throw new SourceError(sourceId, 'unavailable', `no response from ${url.host}`, { cause })
+    })
+
+    // Cloudflare or the relay itself answered, for example because the daily limit is used up.
+    if (relay && !res.headers.has('X-Relayed')) {
+      throw new SourceError(sourceId, 'unavailable', `relay returned ${res.status}`)
     }
+
+    return res
   }
 
   const followRedirects = async (url: URL, form?: FormData) => {

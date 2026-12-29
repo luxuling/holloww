@@ -10,6 +10,7 @@ node_modules/
 .flutter-plugins-dependencies
 build/
 .gradle/
+.wrangler/
 local.properties
 key.properties
 *.jks

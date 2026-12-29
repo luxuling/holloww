@@ -54,7 +54,7 @@ test('spaces out requests', async () => {
 
 test('stops reading a response that is too large', async () => {
   const failed = answerFetchWith(
-    () => new Response('x'.repeat(11 * 1024 * 1024)),
+    () => new Response('x'.repeat(33 * 1024 * 1024)),
     () => createClient().getText('/x'),
   )
 
