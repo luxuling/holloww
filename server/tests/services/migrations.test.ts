@@ -18,7 +18,6 @@ test('migrations contain everything Better Auth needs', async () => {
     pool,
     secret: 'test-secret-that-is-at-least-32-chars-long',
     publicUrl: 'http://localhost:8787',
-    signupOpen: false,
     sendEmail: printEmail,
   })
   const { toBeCreated, toBeAdded } = await getMigrations(auth.options)

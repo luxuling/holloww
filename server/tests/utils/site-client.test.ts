@@ -51,3 +51,12 @@ test('spaces out requests', async () => {
 
   expect(performance.now() - start).toBeGreaterThan(90)
 })
+
+test('stops reading a response that is too large', async () => {
+  const failed = answerFetchWith(
+    () => new Response('x'.repeat(11 * 1024 * 1024)),
+    () => createClient().getText('/x'),
+  )
+
+  await expect(failed).rejects.toMatchObject({ kind: 'changed', reason: 'response is too large' })
+})

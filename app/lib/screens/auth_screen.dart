@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/api_client.dart';
 import '../services/session_controller.dart';
+import '../utils/error_message.dart';
 import '../widgets/form_panel.dart';
 import '../widgets/password_field.dart';
 
@@ -82,7 +83,11 @@ class _AuthScreenState extends State<AuthScreen> {
         'Your session ended. Your library and history are still on this device.',
       ),
       _Step.signIn => ('Sign in to holloww', 'Your library and history follow you between devices.'),
-      _Step.signUp => ('Create an account', "We'll email you a code to confirm the address."),
+      _Step.signUp => (
+        'Create an account',
+        "We'll email you a code to confirm the address. By creating an account you accept the terms at "
+            '$policyAddress/terms. How your data is handled: $policyAddress/privacy.',
+      ),
       _Step.resetPassword => ('Choose a new password', "We'll email you a code to confirm it's you."),
       _Step.enterCode => (
         'Enter the code',
@@ -102,7 +107,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 children: [
                   Semantics(header: true, child: Text(title, style: text.headlineSmall)),
                   const SizedBox(height: 8),
-                  Text(description, style: text.bodyMedium),
+                  SelectableText(description, style: text.bodyMedium),
                   const SizedBox(height: 24),
                   _buildForm(),
                 ],

@@ -52,7 +52,10 @@ void main() {
 
     await tester.enterText(field('Code'), '000000');
     await tap(tester, 'Continue');
-    expect(find.text('The code is wrong. Check the newest email.'), findsOneWidget);
+    expect(
+      find.text('The code is wrong or has expired. Check the newest email, or send a new code.'),
+      findsOneWidget,
+    );
 
     await tester.enterText(field('Code'), FakeServer.code);
     await tap(tester, 'Continue');

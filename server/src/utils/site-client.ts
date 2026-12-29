@@ -5,6 +5,7 @@ import { SourceError } from './source-error.ts'
 const TIMEOUT_MS = 15_000
 const MAX_QUEUE_MS = 10_000
 const MAX_REDIRECTS = 3
+const MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 const USER_AGENT =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'
 
@@ -91,14 +92,27 @@ export const createSiteClient = ({ sourceId, baseUrl, requestsPerSecond }: SiteC
     throw new SourceError(sourceId, 'changed', 'too many redirects')
   }
 
+  const readText = async (res: Response) => {
+    const chunks: Uint8Array[] = []
+    let size = 0
+
+    for await (const chunk of res.body ?? []) {
+      size += chunk.length
+      if (size > MAX_RESPONSE_BYTES) throw new SourceError(sourceId, 'changed', 'response is too large')
+      chunks.push(chunk)
+    }
+
+    return new TextDecoder().decode(Buffer.concat(chunks))
+  }
+
   const getText = async (path: string, { query, form }: RequestOptions = {}) => {
     const url = buildUrl(baseUrl, path, query)
     const res = await followRedirects(url, form && toFormData(form))
 
-    if (res.status === 404) throw new SourceError(sourceId, 'not-found', `${url.pathname} does not exist`)
-    if (!res.ok) throw new SourceError(sourceId, 'unavailable', `${url.pathname} returned ${res.status}`)
+    if (res.status === 404) throw new SourceError(sourceId, 'not-found', 'page does not exist')
+    if (!res.ok) throw new SourceError(sourceId, 'unavailable', `site returned ${res.status}`)
 
-    return res.text()
+    return readText(res)
   }
 
   const getJson = async <T extends z.ZodType>(path: string, schema: T, options?: RequestOptions): Promise<z.infer<T>> => {
@@ -107,7 +121,7 @@ export const createSiteClient = ({ sourceId, baseUrl, requestsPerSecond }: SiteC
     try {
       return schema.parse(JSON.parse(text))
     } catch (cause) {
-      throw new SourceError(sourceId, 'changed', `unexpected response from ${path}`, { cause })
+      throw new SourceError(sourceId, 'changed', 'unexpected response', { cause })
     }
   }
 

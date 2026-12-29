@@ -45,6 +45,11 @@ class SettingsScreen extends StatelessWidget {
         subtitle: const Text('Signed in'),
       ),
       _SyncTile(sync: account.sync),
+      const ListTile(
+        leading: Icon(Icons.info_outline),
+        title: Text('Privacy, terms and contact'),
+        subtitle: SelectableText('$policyAddress/privacy'),
+      ),
       ListTile(
         leading: const Icon(Icons.logout),
         title: const Text('Sign out'),

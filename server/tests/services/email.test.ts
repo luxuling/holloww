@@ -10,8 +10,8 @@ test('accepts a successful response', async () => {
   await answerFetchWith(() => Response.json({ id: '1' }), () => send(email))
 })
 
-test('throws the reason when the provider refuses', async () => {
-  const failed = answerFetchWith(() => new Response('domain not verified', { status: 403 }), () => send(email))
+test('throws the reason when the provider refuses, without addresses', async () => {
+  const failed = answerFetchWith(() => new Response('cannot send to <a@example.com>', { status: 403 }), () => send(email))
 
-  await expect(failed).rejects.toThrow('403: domain not verified')
+  await expect(failed).rejects.toThrow('403: cannot send to <[address]>')
 })

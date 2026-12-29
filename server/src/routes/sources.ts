@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 
+import { limitUser } from '../middleware/limit-user.ts'
 import { requireUser } from '../middleware/require-user.ts'
 import type { Auth } from '../services/auth.ts'
 import type { Source } from '../types/source.ts'
@@ -31,7 +32,7 @@ export const createSourcesRoute = (auth: Auth, sources: Source[]) => {
     return new Response(json, { headers: { 'Content-Type': 'application/json' } })
   }
 
-  route.use('/sources/*', requireUser(auth))
+  route.use('/sources/*', requireUser(auth), limitUser({ perMinute: 60, atOnce: 6 }))
 
   route.get('/sources', (c) => c.json(sources.map(({ id, name }) => ({ id, name }))))
 

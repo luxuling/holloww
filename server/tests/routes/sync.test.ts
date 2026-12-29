@@ -238,3 +238,19 @@ describe('input limits', () => {
     expect((await request('x'.repeat(3 * 1024 * 1024))).status).toBe(413)
   })
 })
+
+test('an account cannot store more than its limit, but can still change what it has', async () => {
+  await pool.query(
+    `insert into library select u.id, 'komiku', 'filler-' || n, 't', null, false, '[]', 1, 1, false, 1000000 + n
+     from "user" u cross join generate_series(1, 5000) n
+     where u.id = (select "userId" from session where token = $1)`,
+    [token.split('.')[0]],
+  )
+
+  const added = await send(0, { library: [manga({ mangaKey: 'one-too-many' })] })
+  expect(added.status).toBe(409)
+  expect(await added.json()).toEqual({ error: 'storage-full' })
+
+  const changed = await send(0, { library: [manga({ mangaKey: 'filler-1', title: 'changed' })] })
+  expect(changed.status).toBe(200)
+})

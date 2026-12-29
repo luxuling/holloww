@@ -3,6 +3,7 @@ import { createApp } from '../../src/app.ts'
 import { createAuth } from '../../src/services/auth.ts'
 import type { Email } from '../../src/services/email.ts'
 import { migrate } from '../../src/services/migrations.ts'
+import { setSignupOpen } from '../../src/services/moderation.ts'
 import type { Source } from '../../src/types/source.ts'
 
 export const password = 'correct horse battery'
@@ -21,27 +22,27 @@ export const resetDatabase = async () => {
   })
   await pool.query('drop schema public cascade; create schema public')
   await migrate(pool)
+  await setSignupOpen(pool, true)
 }
 
 interface TestAppOptions {
-  signupOpen?: boolean
   sendEmail?: () => Promise<void>
   sources?: Source[]
 }
 
-export const createTestApp = ({ signupOpen = true, sendEmail, sources = [] }: TestAppOptions = {}) => {
+export const createTestApp = ({ sendEmail, sources = [] }: TestAppOptions = {}) => {
   const emails: Email[] = []
-  const app = createApp(
-    createAuth({
+  const app = createApp({
+    auth: createAuth({
       pool,
       secret: 'test-secret-that-is-at-least-32-chars-long',
       publicUrl: 'http://localhost:8787',
-      signupOpen,
       sendEmail: sendEmail ?? (async (email) => void emails.push(email)),
     }),
     pool,
     sources,
-  )
+    contactEmail: 'contact@example.com',
+  })
 
   const post = (path: string, body: object, { token, ip }: PostOptions = {}) => {
     const unique = `${requests >> 8}.${requests++ & 255}`

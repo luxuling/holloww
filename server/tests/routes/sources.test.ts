@@ -114,3 +114,16 @@ test.each([
   expect((await get('/sources/a/manga')).status).toBe(200)
   expect(logged).toHaveBeenCalledTimes(logs)
 })
+
+test('one user can make only a few requests at once and sixty a minute', async () => {
+  const slow = createSource('a', { search: async () => Bun.sleep(100).then(() => ({ items: [], hasNextPage: false })) })
+  const get = createClient(slow)
+
+  const burst = await Promise.all(Array.from({ length: 8 }, (_, index) => get(`/sources/a/search?q=${index}`)))
+  expect(burst.filter(({ status }) => status === 429)).toHaveLength(2)
+
+  const statuses: number[] = []
+  for (let request = 0; request < 55; request++) statuses.push((await get('/sources')).status)
+  expect(statuses.filter((status) => status === 200)).toHaveLength(54)
+  expect(statuses.at(-1)).toBe(429)
+})
