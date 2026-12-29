@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=holloww
+Comment=Read manga and keep your place on every device
+Exec=holloww
+Icon=dev.lxuu.holloww
+Categories=Graphics;Viewer;
+StartupWMClass=dev.lxuu.holloww

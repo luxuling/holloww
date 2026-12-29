@@ -4,6 +4,9 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Set only by the release workflow. Every other build is a separate app that can sit next to the released one.
+val releaseKeystore: String? = System.getenv("RELEASE_KEYSTORE")
+
 android {
     namespace = "dev.lxuu.holloww"
     compileSdk = flutter.compileSdkVersion
@@ -26,13 +29,29 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "holloww"
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = "holloww"
+                keyPassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
-            // TODO: sign with a release key before distributing (HLW-14)
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
+        }
+        if (releaseKeystore == null) {
+            configureEach {
+                applicationIdSuffix = ".dev"
+                manifestPlaceholders["appLabel"] = "holloww dev"
+            }
         }
     }
 }
