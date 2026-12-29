@@ -7,6 +7,7 @@
     "start": "bun src/server.ts",
     "db:push": "bun src/push-schema.ts",
     "test": "bun test",
+    "sources:check": "bun scripts/check-sources.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
