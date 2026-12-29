@@ -35,6 +35,8 @@ export const createAuth = ({ pool, secret, publicUrl, signupOpen, sendEmail }: A
     user: { deleteUser: { enabled: true } },
     session: { expiresIn: 60 * DAY, updateAge: DAY },
     rateLimit: { enabled: true },
+    // Cloudflare overwrites this header, so clients cannot fake it to escape the rate limit.
+    advanced: { ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] } },
     plugins: [
       bearer({ requireSignature: true }),
       emailOTP({

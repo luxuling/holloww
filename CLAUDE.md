@@ -37,13 +37,19 @@ flutter build apk --release --target-platform android-arm64
 flutter build linux --release
 ```
 
+Run from the repository root:
+
+```sh
+bash deploy/release.test.sh    # deploy script, against a fake Podman
+```
+
 The app talks to `http://localhost:8787` unless built with `--dart-define=API_URL=https://...`.
 
 ## Architecture
 
 ```
-Flutter app (SQLite, offline-first) -> Caddy -> Bun API -> Neon          accounts, library, progress
-             |                                          -> source sites  search, details, chapters, page lists
+Flutter app (SQLite, offline-first) -> Cloudflare Tunnel -> Bun API -> Neon          accounts, library, progress
+             |                                                      -> source sites  search, details, chapters, page lists
              +-> source sites                                            images only
 ```
 
@@ -64,6 +70,10 @@ Flutter app (SQLite, offline-first) -> Caddy -> Bun API -> Neon          account
 - After changing `lib/database/`, raise `schemaVersion`, add an `onUpgrade` step and test it. Devices already hold older databases.
 - `SessionController` owns the signed-in state and opens one database file per user ID. The token lives only in secure storage: `flutter_secure_storage` on Android and our own `linux/runner/secret_store.cc` on Linux, because that plugin crashes the app when no keyring is available.
 - Never run containers on this PC. Development and deployment containers use rootless Podman on the shared homelab host (`ssh albedo`).
+- GitHub Actions tests pull requests and `main`, and builds the server image on `v*` tags. Publishing the GitHub release makes Woodpecker on albedo run `deploy/release.sh`, which restores the previous version if anything fails.
+- Woodpecker's agent controls every container on albedo, so pull requests must stay turned off for this repository there. Tests belong in GitHub Actions.
+- Migrations run while the old version still serves, and a rollback does not undo them. Each must also work with the previous version.
+- The repository is public. Production secrets live only in Woodpecker's `env_file` secret and `/apps/holloww/.env` on albedo. Commit with the GitHub noreply address set in this repository's git config.
 
 The pinned Zerouch knowledge pages and ADRs hold the reasoning and details.
 

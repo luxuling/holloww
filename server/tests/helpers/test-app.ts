@@ -43,16 +43,20 @@ export const createTestApp = ({ signupOpen = true, sendEmail, sources = [] }: Te
     sources,
   )
 
-  const post = (path: string, body: object, { token, ip = `10.0.${requests >> 8}.${requests++ & 255}` }: PostOptions = {}) =>
-    app.request(path, {
+  const post = (path: string, body: object, { token, ip }: PostOptions = {}) => {
+    const unique = `${requests >> 8}.${requests++ & 255}`
+
+    return app.request(path, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Forwarded-For': ip,
+        'CF-Connecting-IP': ip ?? `10.0.${unique}`,
+        'X-Forwarded-For': `10.1.${unique}`,
         ...(token && { Authorization: `Bearer ${token}` }),
       },
       body: JSON.stringify(body),
     })
+  }
 
   const get = (path: string, authorization?: string) =>
     app.request(path, { headers: authorization ? { Authorization: authorization } : {} })
