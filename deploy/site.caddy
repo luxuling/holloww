@@ -1,7 +1,0 @@
-holloww-api.lxuu.dev {
-	encode gzip
-	reverse_proxy 127.0.0.1:8787 {
-		# The API limits requests per client, so it needs the address Cloudflare saw, not one the client sent.
-		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
-	}
-}

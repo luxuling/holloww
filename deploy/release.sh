@@ -10,7 +10,6 @@ if [[ ! "$CI_COMMIT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 
 app_dir="${APP_DIR:-/apps/holloww}"
-site_file="${SITES_DIR:-/apps/platform/sites}/holloww.caddy"
 retry_seconds="${RETRY_SECONDS:-10}"
 
 repository=ghcr.io/luxuling/holloww/api
@@ -89,13 +88,6 @@ wait_healthy() {
   return 1
 }
 
-publish_site() {
-  local source
-  source="$(dirname "$0")/site.caddy"
-
-  cmp --silent "$source" "$site_file" || install -m 644 "$source" "$site_file"
-}
-
 remove_old_versions() {
   podman rm --force --ignore "$previous" >/dev/null
 
@@ -117,6 +109,5 @@ start_container
 wait_healthy
 
 mv "$app_dir/.env.next" "$app_dir/.env"
-publish_site
 remove_old_versions
 echo "$CI_COMMIT_TAG is running"

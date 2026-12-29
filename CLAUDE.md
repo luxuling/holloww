@@ -48,8 +48,8 @@ The app talks to `http://localhost:8787` unless built with `--dart-define=API_UR
 ## Architecture
 
 ```
-Flutter app (SQLite, offline-first) -> Caddy -> Bun API -> Neon          accounts, library, progress
-             |                                          -> source sites  search, details, chapters, page lists
+Flutter app (SQLite, offline-first) -> Cloudflare Tunnel -> Bun API -> Neon          accounts, library, progress
+             |                                                      -> source sites  search, details, chapters, page lists
              +-> source sites                                            images only
 ```
 

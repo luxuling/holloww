@@ -33,11 +33,11 @@ deploy() {
   export STATE="$work/state" FAIL="$fail"
 
   rm -rf "$STATE"
-  mkdir -p "$STATE/containers" "$STATE/app" "$STATE/sites"
+  mkdir -p "$STATE/containers" "$STATE/app"
   echo 'OLD=1' > "$STATE/app/.env"
   [[ -z "$old" ]] || echo "$repository:v1.0.0 running" > "$STATE/containers/$old"
 
-  PATH="$work/bin:$PATH" APP_DIR="$STATE/app" SITES_DIR="$STATE/sites" RETRY_SECONDS=0 \
+  PATH="$work/bin:$PATH" APP_DIR="$STATE/app" RETRY_SECONDS=0 \
     CI_COMMIT_TAG="${TAG:-v1.1.0}" ENV_FILE='SECRET=do-not-print' bash "$script" > "$work/output" 2>&1
 }
 
@@ -60,7 +60,6 @@ expect() {
 deploy none holloww-api || fail 'deploy should succeed'
 expect 'replaces the running version' "$repository:v1.1.0 running" 'SECRET=do-not-print'
 [[ "$(stat --format %a "$STATE/app/.env")" == 600 ]] || fail 'env file is readable by others'
-[[ -f "$STATE/sites/holloww.caddy" ]] || fail 'site was not published'
 
 deploy none '' || fail 'first deploy should succeed'
 expect 'deploys for the first time' "$repository:v1.1.0 running" 'SECRET=do-not-print'
@@ -71,7 +70,6 @@ expect 'recovers from an interrupted deploy' "$repository:v1.1.0 running" 'SECRE
 for step in pull migrate start health; do
   ! deploy "$step" holloww-api || fail "a failed $step should fail the deploy"
   expect "keeps the old version when $step fails" "$repository:v1.0.0 running" 'OLD=1'
-  [[ ! -f "$STATE/sites/holloww.caddy" ]] || fail "$step: published the site"
 done
 
 ! TAG='v1;id' deploy none holloww-api || fail 'a malformed tag should be refused'
