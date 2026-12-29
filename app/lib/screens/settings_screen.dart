@@ -98,11 +98,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
     super.dispose();
   }
 
-  Future<void> _delete() async {
-    final navigator = Navigator.of(context);
-    await widget.session.deleteAccount(_password.text);
-    if (navigator.canPop()) navigator.pop();
-  }
+  Future<void> _delete() => widget.session.deleteAccount(_password.text);
 
   @override
   Widget build(BuildContext context) => AlertDialog(

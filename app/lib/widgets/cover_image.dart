@@ -1,0 +1,36 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:material_ui/material_ui.dart';
+
+class CoverImage extends StatelessWidget {
+  const CoverImage({required this.url, required this.width, super.key});
+
+  static const aspectRatio = 2 / 3;
+
+  final String? url;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final missing = Icon(Icons.image_not_supported_outlined, color: colors.onSurfaceVariant);
+    final url = this.url;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: width,
+        height: width / aspectRatio,
+        color: colors.surfaceContainerHighest,
+        child: url == null
+            ? missing
+            : CachedNetworkImage(
+                imageUrl: url,
+                fit: BoxFit.cover,
+                memCacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).round(),
+                fadeInDuration: const Duration(milliseconds: 150),
+                errorWidget: (_, _, _) => missing,
+              ),
+      ),
+    );
+  }
+}

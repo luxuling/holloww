@@ -30,6 +30,9 @@ class FakeServer {
   bool offline = false;
   bool signupOpen = true;
 
+  final content = <String, http.Response Function(Map<String, String> query)>{};
+  final contentRequests = <Uri>[];
+
   late final client = MockClient(_handle);
 
   void addUser(String email, String password) =>
@@ -46,6 +49,8 @@ class FakeServer {
 
     requests.add(request.url.path);
     await _gate?.future;
+    if (request.url.path.startsWith('/sources')) return _content(request);
+
     final body = request.body.isEmpty
         ? const <String, Object?>{}
         : jsonDecode(request.body) as Map<String, Object?>;
@@ -69,6 +74,17 @@ class FakeServer {
       '/auth/delete-user' => _delete(email!),
       _ => _ok(),
     };
+  }
+
+  http.Response _content(http.Request request) {
+    contentRequests.add(request.url);
+    final token = request.headers['Authorization']?.split(' ').last;
+    if (!_tokens.containsKey(token)) return _fail(401, 'UNAUTHORIZED');
+
+    final respond = content[Uri.decodeFull(request.url.path)];
+    return respond == null
+        ? http.Response('{"error":"not-found"}', 404)
+        : respond(request.url.queryParameters);
   }
 
   http.Response _signUp(String email, String password) {

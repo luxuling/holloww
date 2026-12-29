@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/library_service.dart';
 import '../services/session_controller.dart';
-import '../widgets/message_view.dart';
+import 'browse_screen.dart';
 import 'history_screen.dart';
 import 'library_screen.dart';
+import 'manga_screen.dart';
 import 'settings_screen.dart';
 
 const _wideLayoutWidth = 600.0;
@@ -22,6 +24,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _bodyKey = GlobalKey();
+  final _opened = {0};
   int _selected = 0;
 
   late final List<_Destination> _destinations = [
@@ -29,23 +32,19 @@ class _HomeScreenState extends State<HomeScreen> {
       label: 'Library',
       icon: Icons.collections_bookmark_outlined,
       selectedIcon: Icons.collections_bookmark,
-      screen: LibraryScreen(library: widget.account.library),
+      screen: LibraryScreen(library: widget.account.library, onOpen: _open),
     ),
     (
       label: 'History',
       icon: Icons.history,
       selectedIcon: Icons.history,
-      screen: HistoryScreen(library: widget.account.library),
+      screen: HistoryScreen(library: widget.account.library, onOpen: _open),
     ),
     (
       label: 'Browse',
       icon: Icons.explore_outlined,
       selectedIcon: Icons.explore,
-      screen: const MessageView(
-        icon: Icons.explore_outlined,
-        title: 'No sources yet',
-        message: 'Browsing Komiku, Kiryuu and Shinigami is not available in this version.',
-      ),
+      screen: BrowseScreen(content: widget.session.content, onOpen: _open),
     ),
     (
       label: 'Settings',
@@ -55,7 +54,17 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ];
 
-  void _select(int index) => setState(() => _selected = index);
+  void _select(int index) => setState(() {
+    _selected = index;
+    _opened.add(index);
+  });
+
+  void _open(MangaInfo manga) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          MangaScreen(manga: manga, content: widget.session.content, library: widget.account.library),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +72,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final body = IndexedStack(
       key: _bodyKey,
       index: _selected,
-      children: [for (final destination in _destinations) destination.screen],
+      children: [
+        for (final (index, destination) in _destinations.indexed)
+          _opened.contains(index) ? destination.screen : const SizedBox.shrink(),
+      ],
     );
 
     return Scaffold(

@@ -11,6 +11,10 @@ String describeError(Object error) => switch (error) {
   ApiException(code: 'OTP_EXPIRED') => 'The code has expired. Send a new one.',
   ApiException(code: 'TOO_MANY_ATTEMPTS') => 'Too many wrong codes. Send a new one.',
   ApiException(code: 'VALIDATION_ERROR') => 'Check the email address.',
+  ApiException(code: 'changed') =>
+    "This site has changed, so holloww can't read it right now. Try another source.",
+  ApiException(code: 'unavailable') => "The site isn't responding. Try again in a moment.",
+  ApiException(code: 'not-found') => 'This is no longer on the site.',
   ApiException(status: 401) => 'Your session ended. Sign in again.',
   SecureStorageException() =>
     "Can't open this device's secure storage, which keeps you signed in. On Linux, unlock or install a keyring "

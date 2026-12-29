@@ -13,13 +13,15 @@ class HollowwApp extends StatelessWidget {
   final SessionController session;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'holloww',
-    theme: buildTheme(Brightness.light),
-    darkTheme: buildTheme(Brightness.dark),
-    home: ValueListenableBuilder(
-      valueListenable: session,
-      builder: (context, state, _) => switch (state) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: session,
+    builder: (context, state, _) => MaterialApp(
+      // Another account starts with fresh routes, so no page or dialog of the previous one stays open.
+      key: ValueKey(state is SignedIn ? state.userId : null),
+      title: 'holloww',
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
+      home: switch (state) {
         SessionLoading() => const Scaffold(body: Center(child: CircularProgressIndicator())),
         SessionUnavailable(:final error) => Scaffold(
           body: MessageView(
@@ -30,11 +32,7 @@ class HollowwApp extends StatelessWidget {
           ),
         ),
         SignedOut(:final expiredEmail) => AuthScreen(session: session, expiredEmail: expiredEmail),
-        SignedIn(:final userId) && final account => HomeScreen(
-          key: ValueKey(userId),
-          session: session,
-          account: account,
-        ),
+        SignedIn() => HomeScreen(session: session, account: state),
       },
     ),
   );

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../database/app_database.dart';
 import 'api_client.dart';
 import 'auth_service.dart';
+import 'content_service.dart';
 import 'library_service.dart';
 import 'session_storage.dart';
 
@@ -44,6 +45,7 @@ abstract interface class UserDatabases {
 class SessionController extends ValueNotifier<SessionState> {
   SessionController({required this._api, required this._databases, required this._storage})
     : auth = AuthService(_api),
+      content = ContentService(_api),
       super(const SessionLoading()) {
     _api.onSessionExpired = () => unawaited(_expire());
   }
@@ -52,6 +54,7 @@ class SessionController extends ValueNotifier<SessionState> {
   final UserDatabases _databases;
   final SessionStorage _storage;
   final AuthService auth;
+  final ContentService content;
 
   AppDatabase? _database;
 

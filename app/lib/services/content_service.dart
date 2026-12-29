@@ -1,0 +1,32 @@
+import 'dart:convert';
+
+import '../models/content.dart';
+import 'api_client.dart';
+
+class ContentService {
+  const ContentService(this._api);
+
+  final ApiClient _api;
+
+  Future<List<Source>> getSources() async => parseList(await _get(['sources']), Source.fromJson);
+
+  Future<MangaPage> list(String sourceId, MangaSort sort, int page) async => MangaPage.fromJson(
+    await _get(['sources', sourceId, 'manga'], {'sort': sort.name, 'page': '$page'}) as Json,
+  );
+
+  Future<MangaPage> search(String sourceId, String query, int page) async =>
+      MangaPage.fromJson(await _get(['sources', sourceId, 'search'], {'q': query, 'page': '$page'}) as Json);
+
+  Future<MangaDetails> getDetails(String sourceId, String mangaKey) async =>
+      MangaDetails.fromJson(await _get(['sources', sourceId, 'manga', mangaKey]) as Json);
+
+  Future<List<Chapter>> getChapters(String sourceId, String mangaKey) async =>
+      parseList(await _get(['sources', sourceId, 'manga', mangaKey, 'chapters']), Chapter.fromJson);
+
+  Future<Object?> _get(List<String> segments, [Map<String, String>? query]) async {
+    final uri = Uri(pathSegments: ['', ...segments], queryParameters: query);
+    final response = await _api.get('$uri');
+
+    return jsonDecode(utf8.decode(response.bodyBytes));
+  }
+}

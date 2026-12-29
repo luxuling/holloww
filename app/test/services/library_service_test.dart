@@ -112,4 +112,43 @@ void main() {
     expect((await LibraryService(second).watchLibrary().first).single.title, 'One Piece');
     expect((await LibraryService(second).watchHistory().first).single.progress.lastPage, 6);
   });
+
+  test('marking chapters changes only what differs and stays out of history', () async {
+    const other = (key: '901', name: 'Chapter 901', number: 901.0);
+    await library.saveProgress(manga, chapter, page: 4, read: false);
+    await library.markChapters(manga, [chapter, other], read: true);
+    var saved = await library.watchProgress(manga).first;
+    expect([for (final row in saved.values) row.read], [true, true]);
+    expect(saved[chapter.key]!.lastPage, 4);
+    expect(await library.watchHistory().first, hasLength(1));
+
+    await markSynced();
+    await library.markChapters(manga, [chapter, other], read: true);
+    expect(await library.countUnsynced(), 0);
+
+    await library.markChapters(manga, [chapter], read: false);
+    saved = await library.watchProgress(manga).first;
+    expect(saved[chapter.key]!.read, isFalse);
+    expect(saved[chapter.key]!.lastPage, 0);
+  });
+
+  test('new titles and covers update saved manga only', () async {
+    const renamed = (
+      sourceId: 'komiku',
+      mangaKey: 'one-piece',
+      title: 'New',
+      coverUrl: 'https://x.test/1.jpg',
+    );
+    await library.updateInfo(renamed);
+    expect(await db.select(db.library).get(), isEmpty);
+
+    await library.addToLibrary(manga);
+    await library.updateInfo(renamed);
+    expect((await savedManga()).title, 'New');
+    expect((await savedManga()).deleted, isFalse);
+
+    await markSynced();
+    await library.updateInfo(renamed);
+    expect((await savedManga()).dirty, isFalse);
+  });
 }

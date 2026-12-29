@@ -56,42 +56,76 @@ class LibraryService {
 
   Future<void> removeFromLibrary(MangaInfo manga) => _saveManga(manga, deleted: true);
 
+  Stream<bool> watchIsInLibrary(MangaInfo manga) =>
+      _selectManga(manga).watchSingleOrNull().map((entry) => entry != null && !entry.deleted);
+
+  Stream<Map<String, ChapterProgress>> watchProgress(MangaInfo manga) =>
+      _selectProgress(manga).watch().map((rows) => {for (final row in rows) row.chapterKey: row});
+
+  // Sites change titles and move covers. Only a manga that is already saved here is updated.
+  Future<void> updateInfo(MangaInfo manga) => _db.transaction(() async {
+    final saved = await _findManga(manga);
+    if (saved == null || (saved.title == manga.title && saved.coverUrl == manga.coverUrl)) return;
+
+    await _saveManga(manga, deleted: saved.deleted);
+  });
+
   Future<void> saveProgress(MangaInfo manga, ChapterInfo chapter, {required int page, required bool read}) =>
-      _db.transaction(() async {
-        if (await _findManga(manga) == null) await _saveManga(manga, deleted: true);
+      _writeProgress(manga, [
+        chapter,
+      ], (previous) => (lastPage: page, read: read || (previous?.read ?? false), lastReadAt: _now));
 
-        final previous =
-            await (_db.select(_db.progress)..where(
-                  (row) =>
-                      row.sourceId.equals(manga.sourceId) &
-                      row.mangaKey.equals(manga.mangaKey) &
-                      row.chapterKey.equals(chapter.key),
-                ))
-                .getSingleOrNull();
+  Future<void> markChapters(MangaInfo manga, List<ChapterInfo> chapters, {required bool read}) =>
+      _writeProgress(manga, chapters, (previous) {
+        if ((previous?.read ?? false) == read) return null;
 
-        await _db
-            .into(_db.progress)
-            .insertOnConflictUpdate(
-              ProgressCompanion.insert(
-                sourceId: manga.sourceId,
-                mangaKey: manga.mangaKey,
-                chapterKey: chapter.key,
-                chapterName: chapter.name,
-                chapterNumber: chapter.number,
-                lastPage: Value(page),
-                read: Value(read || (previous?.read ?? false)),
-                lastReadAt: Value(_now),
-                updatedAt: _editTime(previous?.updatedAt),
-                deleted: const Value(false),
-                dirty: const Value(true),
-              ),
-            );
+        return (lastPage: read ? previous?.lastPage ?? 0 : 0, read: read, lastReadAt: previous?.lastReadAt);
       });
 
-  Future<LibraryEntry?> _findManga(MangaInfo manga) =>
-      (_db.select(_db.library)
-            ..where((row) => row.sourceId.equals(manga.sourceId) & row.mangaKey.equals(manga.mangaKey)))
-          .getSingleOrNull();
+  Future<void> _writeProgress(
+    MangaInfo manga,
+    List<ChapterInfo> chapters,
+    ({int lastPage, bool read, int? lastReadAt})? Function(ChapterProgress? previous) change,
+  ) => _db.transaction(() async {
+    if (await _findManga(manga) == null) await _saveManga(manga, deleted: true);
+
+    final saved = {for (final row in await _selectProgress(manga).get()) row.chapterKey: row};
+    final rows = <ProgressCompanion>[];
+
+    for (final chapter in chapters) {
+      final previous = saved[chapter.key];
+      final next = change(previous);
+      if (next == null) continue;
+
+      rows.add(
+        ProgressCompanion.insert(
+          sourceId: manga.sourceId,
+          mangaKey: manga.mangaKey,
+          chapterKey: chapter.key,
+          chapterName: chapter.name,
+          chapterNumber: chapter.number,
+          lastPage: Value(next.lastPage),
+          read: Value(next.read),
+          lastReadAt: Value(next.lastReadAt),
+          updatedAt: _editTime(previous?.updatedAt),
+          deleted: const Value(false),
+          dirty: const Value(true),
+        ),
+      );
+    }
+
+    await _db.batch((batch) => batch.insertAllOnConflictUpdate(_db.progress, rows));
+  });
+
+  SimpleSelectStatement<$ProgressTable, ChapterProgress> _selectProgress(MangaInfo manga) =>
+      _db.select(_db.progress)
+        ..where((row) => row.sourceId.equals(manga.sourceId) & row.mangaKey.equals(manga.mangaKey));
+
+  SimpleSelectStatement<$LibraryTable, LibraryEntry> _selectManga(MangaInfo manga) =>
+      _db.select(_db.library)
+        ..where((row) => row.sourceId.equals(manga.sourceId) & row.mangaKey.equals(manga.mangaKey));
+
+  Future<LibraryEntry?> _findManga(MangaInfo manga) => _selectManga(manga).getSingleOrNull();
 
   Future<void> _saveManga(MangaInfo manga, {required bool deleted}) => _db.transaction(() async {
     final previous = await _findManga(manga);
@@ -112,4 +146,8 @@ class LibraryService {
           ),
         );
   });
+}
+
+extension LibraryEntryInfo on LibraryEntry {
+  MangaInfo get info => (sourceId: sourceId, mangaKey: mangaKey, title: title, coverUrl: coverUrl);
 }
