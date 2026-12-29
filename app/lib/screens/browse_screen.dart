@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../models/content.dart';
@@ -8,6 +6,8 @@ import '../services/library_service.dart';
 import '../utils/loaders.dart';
 import '../widgets/load_error.dart';
 import '../widgets/manga_grid.dart';
+import '../widgets/search_field.dart';
+import '../widgets/sort_menu.dart';
 
 typedef OpenManga = void Function(MangaInfo manga);
 
@@ -57,14 +57,10 @@ class _SourceBrowser extends StatefulWidget {
 }
 
 class _SourceBrowserState extends State<_SourceBrowser> {
-  static const _searchDelay = Duration(milliseconds: 400);
-
-  final _search = TextEditingController();
   late Source _source = widget.sources.first;
   late PagedLoader<MangaSummary> _results = _createLoader();
   MangaSort _sort = MangaSort.popular;
   String _query = '';
-  Timer? _searchTimer;
 
   PagedLoader<MangaSummary> _createLoader() {
     final (source, sort, query) = (_source, _sort, _query);
@@ -93,21 +89,8 @@ class _SourceBrowserState extends State<_SourceBrowser> {
     WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
   }
 
-  void _applySearch() {
-    _searchTimer?.cancel();
-    final query = _search.text.trim();
-    if (query != _query) _change(query: query);
-  }
-
-  void _onSearchChanged(String text) {
-    _searchTimer?.cancel();
-    text.isEmpty ? _applySearch() : _searchTimer = Timer(_searchDelay, _applySearch);
-  }
-
   @override
   void dispose() {
-    _searchTimer?.cancel();
-    _search.dispose();
     _results.dispose();
     super.dispose();
   }
@@ -115,34 +98,10 @@ class _SourceBrowserState extends State<_SourceBrowser> {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: TextField(
-          controller: _search,
-          textInputAction: TextInputAction.search,
-          onChanged: _onSearchChanged,
-          onSubmitted: (_) => _applySearch(),
-          maxLength: 100,
-          decoration: InputDecoration(
-            hintText: 'Search ${_source.name}',
-            counterText: '',
-            prefixIcon: const Icon(Icons.search),
-            border: const OutlineInputBorder(),
-            suffixIcon: ListenableBuilder(
-              listenable: _search,
-              builder: (context, _) => _search.text.isEmpty
-                  ? const SizedBox.shrink()
-                  : IconButton(
-                      tooltip: 'Clear search',
-                      icon: const Icon(Icons.close),
-                      onPressed: () {
-                        _search.clear();
-                        _applySearch();
-                      },
-                    ),
-            ),
-          ),
-        ),
+      SearchField(
+        hint: 'Search ${_source.name}',
+        delay: const Duration(milliseconds: 400),
+        onChanged: (query) => _change(query: query),
       ),
       Row(
         children: [
@@ -165,8 +124,10 @@ class _SourceBrowserState extends State<_SourceBrowser> {
             ),
           ),
           if (_query.isEmpty)
-            _SortMenu(
-              sort: _sort,
+            SortMenu(
+              value: _sort,
+              options: MangaSort.values,
+              labelOf: (sort) => sort.label,
               onChanged: (sort) => _change(sort: sort),
             ),
         ],
@@ -184,32 +145,5 @@ class _SourceBrowserState extends State<_SourceBrowser> {
         ),
       ),
     ],
-  );
-}
-
-class _SortMenu extends StatelessWidget {
-  const _SortMenu({required this.sort, required this.onChanged});
-
-  final MangaSort sort;
-  final ValueChanged<MangaSort> onChanged;
-
-  @override
-  Widget build(BuildContext context) => MenuAnchor(
-    menuChildren: [
-      for (final option in MangaSort.values)
-        MenuItemButton(
-          onPressed: option == sort ? () {} : () => onChanged(option),
-          trailingIcon: option == sort ? const Icon(Icons.check, semanticLabel: 'Selected') : null,
-          child: Text(option.label),
-        ),
-    ],
-    builder: (context, menu, _) => Tooltip(
-      message: 'Sort',
-      child: TextButton.icon(
-        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-        icon: const Icon(Icons.swap_vert),
-        label: Text(sort.label),
-      ),
-    ),
   );
 }

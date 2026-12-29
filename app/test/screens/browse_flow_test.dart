@@ -175,7 +175,7 @@ void main() {
 
     final library = (session.value as SignedIn).library;
     await tapText(tester, 'Add to library');
-    expect((await readNow(tester, library.watchLibrary())).single.title, 'One Piece – ワンピース');
+    expect((await readNow(tester, library.watchLibrary())).single.entry.title, 'One Piece – ワンピース');
     await tapText(tester, 'In library');
     expect(await readNow(tester, library.watchLibrary()), isEmpty);
   });
@@ -203,7 +203,7 @@ void main() {
     server.offline = false;
     await tapText(tester, 'Try again');
     expect(find.text('5 chapters'), findsOneWidget);
-    expect((await readNow(tester, library.watchLibrary())).single.title, 'One Piece – ワンピース');
+    expect((await readNow(tester, library.watchLibrary())).single.entry.title, 'One Piece – ワンピース');
   });
 
   testWidgets('an expired session closes an open manga', (tester) async {

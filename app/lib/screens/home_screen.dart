@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../services/library_service.dart';
 import '../services/session_controller.dart';
 import 'browse_screen.dart';
+import 'continue_screen.dart';
 import 'history_screen.dart';
 import 'library_screen.dart';
 import 'manga_screen.dart';
@@ -38,7 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
       label: 'History',
       icon: Icons.history,
       selectedIcon: Icons.history,
-      screen: HistoryScreen(library: widget.account.library, onOpen: _open),
+      screen: HistoryScreen(library: widget.account.library, onOpen: _open, onContinue: _continue),
     ),
     (
       label: 'Browse',
@@ -63,6 +64,13 @@ class _HomeScreenState extends State<HomeScreen> {
     MaterialPageRoute<void>(
       builder: (_) =>
           MangaScreen(manga: manga, content: widget.session.content, library: widget.account.library),
+    ),
+  );
+
+  void _continue(MangaInfo manga) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          ContinueScreen(manga: manga, content: widget.session.content, library: widget.account.library),
     ),
   );
 

@@ -2,18 +2,18 @@ import 'package:material_ui/material_ui.dart';
 
 import 'message_view.dart';
 
-class StreamList<T> extends StatefulWidget {
-  const StreamList({required this.watch, required this.empty, required this.itemBuilder, super.key});
+class StreamView<T> extends StatefulWidget {
+  const StreamView({required this.watch, required this.empty, required this.builder, super.key});
 
   final Stream<List<T>> Function() watch;
   final MessageView empty;
-  final Widget Function(T item) itemBuilder;
+  final Widget Function(BuildContext context, List<T> items) builder;
 
   @override
-  State<StreamList<T>> createState() => _StreamListState<T>();
+  State<StreamView<T>> createState() => _StreamViewState<T>();
 }
 
-class _StreamListState<T> extends State<StreamList<T>> {
+class _StreamViewState<T> extends State<StreamView<T>> {
   late final Stream<List<T>> _items = widget.watch();
 
   @override
@@ -30,12 +30,8 @@ class _StreamListState<T> extends State<StreamList<T>> {
 
       final items = snapshot.data;
       if (items == null) return const Center(child: CircularProgressIndicator());
-      if (items.isEmpty) return widget.empty;
 
-      return ListView.builder(
-        itemCount: items.length,
-        itemBuilder: (context, index) => widget.itemBuilder(items[index]),
-      );
+      return items.isEmpty ? widget.empty : widget.builder(context, items);
     },
   );
 }

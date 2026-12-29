@@ -33,7 +33,7 @@ void main() {
   Future<List<String>> libraryTitles() async {
     final account = session.value as SignedIn;
 
-    return [for (final entry in await account.library.watchLibrary().first) entry.title];
+    return [for (final item in await account.library.watchLibrary().first) item.entry.title];
   }
 
   test('the session survives a restart without contacting the server', () async {

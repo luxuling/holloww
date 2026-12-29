@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holloww/database/app_database.dart';
@@ -109,7 +109,7 @@ void main() {
 
     final second = AppDatabase(NativeDatabase(file));
     addTearDown(second.close);
-    expect((await LibraryService(second).watchLibrary().first).single.title, 'One Piece');
+    expect((await LibraryService(second).watchLibrary().first).single.entry.title, 'One Piece');
     expect((await LibraryService(second).watchHistory().first).single.progress.lastPage, 6);
   });
 
@@ -150,5 +150,91 @@ void main() {
     await markSynced();
     await library.updateInfo(renamed);
     expect((await savedManga()).dirty, isFalse);
+  });
+
+  group('organizing', () {
+    const second = (sourceId: 'komiku', mangaKey: 'second', title: 'Second', coverUrl: null);
+
+    Future<Map<String, List<String>>> categories() async => {
+      for (final item in await library.watchLibrary().first) item.entry.title: item.entry.categories,
+    };
+
+    test('favorites and categories mark the manga for sync and survive leaving the library', () async {
+      await library.addToLibrary(manga);
+      await markSynced();
+      await library.setFavorite(manga, favorite: true);
+      expect((await savedManga()).dirty, isTrue);
+
+      await markSynced();
+      await library.setCategories(manga, ['Action']);
+      expect((await savedManga()).dirty, isTrue);
+
+      await library.removeFromLibrary(manga);
+      await library.addToLibrary(manga);
+      expect((await savedManga()).favorite, isTrue);
+      expect((await savedManga()).categories, ['Action']);
+    });
+
+    test('renaming into an existing category merges both', () async {
+      await library.addToLibrary(manga);
+      await library.addToLibrary(second);
+      await library.setCategories(manga, ['Action', 'Weekly']);
+      await library.setCategories(second, ['Weekly']);
+      await library.renameCategory('Weekly', 'Action');
+
+      expect(await categories(), {
+        'One Piece': ['Action'],
+        'Second': ['Action'],
+      });
+    });
+
+    test('deleting a category keeps its manga and touches no others', () async {
+      await library.addToLibrary(manga);
+      await library.addToLibrary(second);
+      await library.setCategories(manga, ['Action', 'Weekly']);
+      await markSynced();
+      await library.deleteCategory('Weekly');
+
+      expect(await categories(), {
+        'One Piece': ['Action'],
+        'Second': <String>[],
+      });
+      expect(await library.countUnsynced(), 1);
+    });
+  });
+
+  group('history', () {
+    const next = (key: '901', name: 'Chapter 901', number: 901.0);
+
+    test('has one entry per manga, at the chapter opened last', () async {
+      await library.saveProgress(manga, next, page: 2, read: false);
+      now = now.add(const Duration(minutes: 1));
+      await library.saveProgress(manga, chapter, page: 5, read: false);
+      final history = await library.watchHistory().first;
+
+      expect(history.single.progress.chapterKey, chapter.key);
+      expect(history.single.progress.lastPage, 5);
+      expect(history.single.progress.lastReadAt, now.millisecondsSinceEpoch);
+    });
+
+    test('an entry can be removed without marking anything unread', () async {
+      await library.saveProgress(manga, chapter, page: 17, read: true);
+      await library.saveProgress(manga, next, page: 2, read: false);
+      await markSynced();
+      await library.removeFromHistory(manga);
+
+      expect(await library.watchHistory().first, isEmpty);
+      final saved = await library.watchProgress(manga).first;
+      expect(saved[chapter.key]!.read, isTrue);
+      expect(saved[next.key]!.lastPage, 2);
+      expect(await library.countUnsynced(), 2);
+    });
+
+    test('the library knows when each manga was last read', () async {
+      await library.addToLibrary(manga);
+      expect((await library.watchLibrary().first).single.lastReadAt, isNull);
+      await library.saveProgress(manga, chapter, page: 0, read: false);
+      expect((await library.watchLibrary().first).single.lastReadAt, now.millisecondsSinceEpoch);
+    });
   });
 }

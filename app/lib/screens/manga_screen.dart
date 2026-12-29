@@ -5,6 +5,8 @@ import '../models/content.dart';
 import '../services/content_service.dart';
 import '../services/library_service.dart';
 import '../utils/loaders.dart';
+import '../utils/resume.dart';
+import '../widgets/category_dialogs.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/load_error.dart';
 import 'reader_screen.dart';
@@ -28,7 +30,7 @@ class _MangaScreenState extends State<MangaScreen> {
     () => widget.content.getChapters(widget.manga.sourceId, widget.manga.mangaKey),
   );
   late final _progress = widget.library.watchProgress(widget.manga);
-  late final _isInLibrary = widget.library.watchIsInLibrary(widget.manga);
+  late final _entry = widget.library.watchEntry(widget.manga);
 
   MangaInfo get _manga => (
     sourceId: widget.manga.sourceId,
@@ -87,7 +89,7 @@ class _MangaScreenState extends State<MangaScreen> {
               slivers: [
                 SliverPadding(
                   padding: EdgeInsets.symmetric(horizontal: side + 16),
-                  sliver: SliverToBoxAdapter(child: _buildHeader()),
+                  sliver: SliverToBoxAdapter(child: _buildHeader(progress.data)),
                 ),
                 SliverPadding(
                   padding: EdgeInsets.only(left: side, right: side, bottom: 24),
@@ -101,7 +103,7 @@ class _MangaScreenState extends State<MangaScreen> {
     ),
   );
 
-  Widget _buildHeader() {
+  Widget _buildHeader(Map<String, ChapterProgress>? progress) {
     final text = Theme.of(context).textTheme;
     final details = _details.value;
     final facts = [?details?.status.label, ...?details?.genres];
@@ -130,24 +132,70 @@ class _MangaScreenState extends State<MangaScreen> {
         ),
         const SizedBox(height: 16),
         StreamBuilder(
-          stream: _isInLibrary,
-          builder: (context, snapshot) => switch (snapshot.data) {
-            true => OutlinedButton.icon(
-              onPressed: () => widget.library.removeFromLibrary(_manga),
-              icon: const Icon(Icons.bookmark_added),
-              label: const Text('In library'),
-            ),
-            final saved => FilledButton.icon(
-              onPressed: saved == null ? null : () => widget.library.addToLibrary(_manga),
-              icon: const Icon(Icons.bookmark_add_outlined),
-              label: const Text('Add to library'),
-            ),
-          },
+          stream: _entry,
+          builder: (context, snapshot) => Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ?_buildReadButton(progress),
+              ..._buildLibraryButtons(
+                snapshot.data,
+                isKnown: snapshot.connectionState == ConnectionState.active,
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
         if (details != null && details.description.isNotEmpty) _Description(text: details.description),
       ],
     );
+  }
+
+  Widget? _buildReadButton(Map<String, ChapterProgress>? progress) {
+    final chapters = _chapters.value;
+    if (chapters == null || progress == null) return null;
+
+    final index = findResumeIndex(chapters, progress);
+    if (index == null) return null;
+
+    return FilledButton.icon(
+      onPressed: () => _read(chapters, index),
+      icon: const Icon(Icons.play_arrow),
+      label: Text(progress.isEmpty ? 'Start reading' : 'Continue ${chapters[index].name}'),
+    );
+  }
+
+  List<Widget> _buildLibraryButtons(LibraryEntry? entry, {required bool isKnown}) {
+    if (entry == null) {
+      return [
+        OutlinedButton.icon(
+          onPressed: isKnown ? () => widget.library.addToLibrary(_manga) : null,
+          icon: const Icon(Icons.bookmark_add_outlined),
+          label: const Text('Add to library'),
+        ),
+      ];
+    }
+
+    return [
+      OutlinedButton.icon(
+        onPressed: () => widget.library.removeFromLibrary(_manga),
+        icon: const Icon(Icons.bookmark_added),
+        label: const Text('In library'),
+      ),
+      IconButton(
+        tooltip: entry.favorite ? 'Remove from favorites' : 'Add to favorites',
+        isSelected: entry.favorite,
+        onPressed: () => widget.library.setFavorite(_manga, favorite: !entry.favorite),
+        icon: const Icon(Icons.star_border),
+        selectedIcon: const Icon(Icons.star),
+      ),
+      IconButton(
+        tooltip: 'Categories',
+        onPressed: () => showCategoryPicker(context, library: widget.library, entry: entry),
+        icon: const Icon(Icons.label_outline),
+      ),
+    ];
   }
 
   Widget _buildChapters(Map<String, ChapterProgress> progress) {

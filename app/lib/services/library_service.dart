@@ -3,11 +3,13 @@ import 'dart:math';
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
+import '../models/library_filter.dart';
 import '../models/reader_mode.dart';
 
 typedef MangaInfo = ({String sourceId, String mangaKey, String title, String? coverUrl});
 typedef ChapterInfo = ({String key, String name, double number});
-typedef HistoryItem = ({LibraryEntry manga, ChapterProgress progress});
+typedef HistoryItem = ({MangaInfo manga, ChapterProgress progress});
+typedef LibraryItem = ({LibraryEntry entry, int? lastReadAt});
 
 class LibraryService {
   LibraryService(this._db, {this._clock = DateTime.now});
@@ -20,31 +22,55 @@ class LibraryService {
   // An edit must stay newer than the version it replaces, even when this device's clock is slow.
   int _editTime(int? previous) => previous == null ? _now : max(_now, previous + 1);
 
-  Stream<List<LibraryEntry>> watchLibrary() =>
-      (_db.select(_db.library)
-            ..where((row) => row.deleted.equals(false))
-            ..orderBy([(row) => OrderingTerm.asc(row.title.lower())]))
-          .watch();
+  Stream<List<LibraryItem>> watchLibrary() => _db
+      .customSelect(
+        '''
+        select l.*, (
+          select max(p.last_read_at) from progress p
+          where p.source_id = l.source_id and p.manga_key = l.manga_key
+        ) as last_read_at
+        from library l where l.deleted = 0
+        ''',
+        readsFrom: {_db.library, _db.progress},
+      )
+      .watch()
+      .map(
+        (rows) => [
+          for (final row in rows)
+            (entry: _db.library.map(row.data), lastReadAt: row.readNullable<int>('last_read_at')),
+        ],
+      );
 
-  Stream<List<HistoryItem>> watchHistory({int limit = 200}) {
-    final query =
-        _db.select(_db.progress).join([
-            innerJoin(
-              _db.library,
-              _db.library.sourceId.equalsExp(_db.progress.sourceId) &
-                  _db.library.mangaKey.equalsExp(_db.progress.mangaKey),
+  // One entry per manga. SQLite fills the other columns from the row that holds the maximum.
+  Stream<List<HistoryItem>> watchHistory({int limit = 200}) => _db
+      .customSelect(
+        '''
+        select p.*, max(p.last_read_at), l.title as manga_title, l.cover_url as manga_cover
+        from progress p
+        join library l on l.source_id = p.source_id and l.manga_key = p.manga_key
+        where p.last_read_at is not null and p.deleted = 0
+        group by p.source_id, p.manga_key
+        order by p.last_read_at desc
+        limit ?
+        ''',
+        variables: [Variable.withInt(limit)],
+        readsFrom: {_db.library, _db.progress},
+      )
+      .watch()
+      .map(
+        (rows) => [
+          for (final row in rows)
+            (
+              manga: (
+                sourceId: row.read<String>('source_id'),
+                mangaKey: row.read<String>('manga_key'),
+                title: row.read<String>('manga_title'),
+                coverUrl: row.readNullable<String>('manga_cover'),
+              ),
+              progress: _db.progress.map(row.data),
             ),
-          ])
-          ..where(_db.progress.lastReadAt.isNotNull() & _db.progress.deleted.equals(false))
-          ..orderBy([OrderingTerm.desc(_db.progress.lastReadAt)])
-          ..limit(limit);
-
-    return query.watch().map(
-      (rows) => [
-        for (final row in rows) (manga: row.readTable(_db.library), progress: row.readTable(_db.progress)),
-      ],
-    );
-  }
+        ],
+      );
 
   Future<int> countUnsynced() async {
     final library = _db.library.count(where: (row) => row.dirty.equals(true)).getSingle();
@@ -57,11 +83,69 @@ class LibraryService {
 
   Future<void> removeFromLibrary(MangaInfo manga) => _saveManga(manga, deleted: true);
 
-  Stream<bool> watchIsInLibrary(MangaInfo manga) =>
-      _selectManga(manga).watchSingleOrNull().map((entry) => entry != null && !entry.deleted);
+  Stream<LibraryEntry?> watchEntry(MangaInfo manga) =>
+      _selectManga(manga).watchSingleOrNull().map((entry) => entry?.deleted ?? true ? null : entry);
+
+  Future<void> setFavorite(MangaInfo manga, {required bool favorite}) => _db.transaction(() async {
+    if (await _findManga(manga) case final entry?) {
+      await _edit(entry, LibraryCompanion(favorite: Value(favorite)));
+    }
+  });
+
+  Future<void> setCategories(MangaInfo manga, List<String> categories) => _db.transaction(() async {
+    if (await _findManga(manga) case final entry?) {
+      await _edit(entry, LibraryCompanion(categories: Value(categories)));
+    }
+  });
+
+  Future<void> renameCategory(String name, String newName) =>
+      _changeCategory(name, (categories) => {for (final item in categories) item == name ? newName : item});
+
+  Future<void> deleteCategory(String name) =>
+      _changeCategory(name, (categories) => categories.where((item) => item != name));
+
+  // A category exists only as long as a manga uses it, including manga that left the library.
+  Future<void> _changeCategory(String name, Iterable<String> Function(List<String> categories) change) =>
+      _db.transaction(() async {
+        for (final entry in await _db.select(_db.library).get()) {
+          if (!entry.categories.contains(name)) continue;
+
+          await _edit(entry, LibraryCompanion(categories: Value(change(entry.categories).toList())));
+        }
+      });
+
+  Future<void> _edit(LibraryEntry entry, LibraryCompanion changes) =>
+      (_db.update(_db.library)
+            ..where((row) => row.sourceId.equals(entry.sourceId) & row.mangaKey.equals(entry.mangaKey)))
+          .write(changes.copyWith(updatedAt: Value(_editTime(entry.updatedAt)), dirty: const Value(true)));
+
+  Future<void> removeFromHistory(MangaInfo manga) => _db.transaction(() async {
+    for (final row in await _selectProgress(manga).get()) {
+      if (row.lastReadAt == null) continue;
+
+      await _db
+          .update(_db.progress)
+          .replace(
+            row.copyWith(lastReadAt: const Value(null), updatedAt: _editTime(row.updatedAt), dirty: true),
+          );
+    }
+  });
 
   Stream<Map<String, ChapterProgress>> watchProgress(MangaInfo manga) =>
-      _selectProgress(manga).watch().map((rows) => {for (final row in rows) row.chapterKey: row});
+      _selectProgress(manga).watch().map(_byChapter);
+
+  Future<Map<String, ChapterProgress>> getAllProgress(MangaInfo manga) async =>
+      _byChapter(await _selectProgress(manga).get());
+
+  static Map<String, ChapterProgress> _byChapter(List<ChapterProgress> rows) => {
+    for (final row in rows) row.chapterKey: row,
+  };
+
+  Future<List<String>> getCategories() async {
+    final entries = await (_db.select(_db.library)..where((row) => row.deleted.equals(false))).get();
+
+    return sortCategories(entries);
+  }
 
   Future<ChapterProgress?> getProgress(MangaInfo manga, String chapterKey) =>
       (_selectProgress(manga)..where((row) => row.chapterKey.equals(chapterKey))).getSingleOrNull();
@@ -106,7 +190,7 @@ class LibraryService {
   ) => _db.transaction(() async {
     if (await _findManga(manga) == null) await _saveManga(manga, deleted: true);
 
-    final saved = {for (final row in await _selectProgress(manga).get()) row.chapterKey: row};
+    final saved = await getAllProgress(manga);
     final rows = <ProgressCompanion>[];
 
     for (final chapter in chapters) {

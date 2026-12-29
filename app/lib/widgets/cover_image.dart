@@ -1,5 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:material_ui/material_ui.dart';
+
+// The default cache keeps 200 files, so a larger library would lose its covers offline.
+final _covers = CacheManager(
+  Config('covers', stalePeriod: const Duration(days: 60), maxNrOfCacheObjects: 2000),
+);
 
 class CoverImage extends StatelessWidget {
   const CoverImage({required this.url, required this.width, super.key});
@@ -25,6 +31,7 @@ class CoverImage extends StatelessWidget {
             ? missing
             : CachedNetworkImage(
                 imageUrl: url,
+                cacheManager: _covers,
                 fit: BoxFit.cover,
                 memCacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).round(),
                 fadeInDuration: const Duration(milliseconds: 150),

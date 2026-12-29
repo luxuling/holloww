@@ -2,13 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/content.dart';
 import '../utils/loaders.dart';
-import 'cover_image.dart';
+import 'cover_grid.dart';
 import 'load_error.dart';
 import 'message_view.dart';
 
-const _maxCellWidth = 160.0;
-const _spacing = 12.0;
-const _titleLines = 2;
+// How close to the end the next page starts loading.
+const _itemsAhead = 12;
 
 class MangaGrid extends StatelessWidget {
   const MangaGrid({required this.loader, required this.onOpen, super.key});
@@ -41,38 +40,19 @@ class MangaGrid extends StatelessWidget {
   );
 
   Widget _buildGrid(BuildContext context, double width, Object? error) {
-    final columns = ((width - _spacing) / (_maxCellWidth + _spacing)).ceil().clamp(2, 20);
-    final cellWidth = (width - _spacing * (columns + 1)) / columns;
-    final titleStyle = Theme.of(context).textTheme.bodyMedium!;
-    final titleHeight =
-        MediaQuery.textScalerOf(context).scale(titleStyle.fontSize!) * titleStyle.height! * _titleLines;
-
     return CustomScrollView(
       slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.all(_spacing),
-          sliver: SliverGrid.builder(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
-              crossAxisSpacing: _spacing,
-              mainAxisSpacing: _spacing,
-              mainAxisExtent: cellWidth / CoverImage.aspectRatio + titleHeight + 8,
-            ),
-            itemCount: loader.items.length,
-            itemBuilder: (context, index) {
-              if (index >= loader.items.length - columns * 2 && loader.error == null) {
-                WidgetsBinding.instance.addPostFrameCallback((_) => loader.loadNext());
-              }
-              final manga = loader.items[index];
+        CoverGrid(
+          width: width,
+          itemCount: loader.items.length,
+          itemBuilder: (index) {
+            if (index >= loader.items.length - _itemsAhead && loader.error == null) {
+              WidgetsBinding.instance.addPostFrameCallback((_) => loader.loadNext());
+            }
+            final manga = loader.items[index];
 
-              return _MangaCell(
-                manga: manga,
-                width: cellWidth,
-                style: titleStyle,
-                onTap: () => onOpen(manga),
-              );
-            },
-          ),
+            return (title: manga.title, coverUrl: manga.coverUrl, badge: null, onTap: () => onOpen(manga));
+          },
         ),
         if (error != null)
           SliverToBoxAdapter(
@@ -88,29 +68,4 @@ class MangaGrid extends StatelessWidget {
       ],
     );
   }
-}
-
-class _MangaCell extends StatelessWidget {
-  const _MangaCell({required this.manga, required this.width, required this.style, required this.onTap});
-
-  final MangaSummary manga;
-  final double width;
-  final TextStyle style;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(8),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        CoverImage(url: manga.coverUrl, width: width),
-        const SizedBox(height: 6),
-        Flexible(
-          child: Text(manga.title, maxLines: _titleLines, overflow: TextOverflow.ellipsis, style: style),
-        ),
-      ],
-    ),
-  );
 }

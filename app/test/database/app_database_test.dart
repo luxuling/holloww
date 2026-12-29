@@ -24,7 +24,7 @@ void main() {
     final upgraded = open();
     addTearDown(upgraded.close);
     final library = LibraryService(upgraded);
-    expect((await library.watchLibrary().first).single.title, 'Kept');
+    expect((await library.watchLibrary().first).single.entry.title, 'Kept');
     await library.setReaderMode(manga, ReaderMode.rightToLeft);
     expect(await library.getReaderMode(manga), ReaderMode.rightToLeft);
   });
