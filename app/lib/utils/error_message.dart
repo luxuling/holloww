@@ -1,0 +1,19 @@
+import '../services/api_client.dart';
+import '../services/session_storage.dart';
+
+String describeError(Object error) => switch (error) {
+  ApiException(status: null) => "Can't reach the server. Check your connection and try again.",
+  ApiException(status: 429) => 'Too many attempts. Wait a minute, then try again.',
+  ApiException(code: 'INVALID_EMAIL_OR_PASSWORD') => 'The email or password is wrong.',
+  ApiException(code: 'INVALID_PASSWORD') => 'The password is wrong.',
+  ApiException(code: 'EMAIL_PASSWORD_SIGN_UP_DISABLED') => 'New accounts are closed right now.',
+  ApiException(code: 'INVALID_OTP') => 'The code is wrong. Check the newest email.',
+  ApiException(code: 'OTP_EXPIRED') => 'The code has expired. Send a new one.',
+  ApiException(code: 'TOO_MANY_ATTEMPTS') => 'Too many wrong codes. Send a new one.',
+  ApiException(code: 'VALIDATION_ERROR') => 'Check the email address.',
+  ApiException(status: 401) => 'Your session ended. Sign in again.',
+  SecureStorageException() =>
+    "Can't open this device's secure storage, which keeps you signed in. On Linux, unlock or install a keyring "
+        'such as KDE Wallet or GNOME Keyring.',
+  _ => 'Something went wrong. Try again.',
+};

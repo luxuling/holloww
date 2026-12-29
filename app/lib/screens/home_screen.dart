@@ -1,18 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../services/library_service.dart';
+import '../services/session_controller.dart';
 import '../widgets/message_view.dart';
 import 'history_screen.dart';
 import 'library_screen.dart';
+import 'settings_screen.dart';
 
 const _wideLayoutWidth = 600.0;
 
 typedef _Destination = ({String label, IconData icon, IconData selectedIcon, Widget screen});
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({required this.library, super.key});
+  const HomeScreen({required this.session, required this.account, super.key});
 
-  final LibraryService library;
+  final SessionController session;
+  final SignedIn account;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -27,13 +29,13 @@ class _HomeScreenState extends State<HomeScreen> {
       label: 'Library',
       icon: Icons.collections_bookmark_outlined,
       selectedIcon: Icons.collections_bookmark,
-      screen: LibraryScreen(library: widget.library),
+      screen: LibraryScreen(library: widget.account.library),
     ),
     (
       label: 'History',
       icon: Icons.history,
       selectedIcon: Icons.history,
-      screen: HistoryScreen(library: widget.library),
+      screen: HistoryScreen(library: widget.account.library),
     ),
     (
       label: 'Browse',
@@ -49,11 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
       label: 'Settings',
       icon: Icons.settings_outlined,
       selectedIcon: Icons.settings,
-      screen: const MessageView(
-        icon: Icons.settings_outlined,
-        title: 'No settings yet',
-        message: 'The app follows your system light or dark theme.',
-      ),
+      screen: SettingsScreen(session: widget.session, account: widget.account),
     ),
   ];
 

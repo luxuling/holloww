@@ -1,0 +1,160 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
+import 'package:holloww/database/app_database.dart';
+import 'package:holloww/services/api_client.dart';
+import 'package:holloww/services/session_controller.dart';
+import 'package:holloww/services/session_storage.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+class _User {
+  _User(this.id, this.password);
+
+  final String id;
+  String password;
+  bool verified = false;
+}
+
+class FakeServer {
+  static const code = '123456';
+
+  final _users = <String, _User>{};
+  final _tokens = <String, String>{};
+  final requests = <String>[];
+  Completer<void>? _gate;
+  bool offline = false;
+  bool signupOpen = true;
+
+  late final client = MockClient(_handle);
+
+  void addUser(String email, String password) =>
+      _users[email] = _User('id-${email.split('@').first}', password)..verified = true;
+
+  bool hasUser(String email) => _users.containsKey(email);
+
+  Completer<void> pause() => _gate = Completer<void>();
+
+  void expireSessions() => _tokens.clear();
+
+  Future<http.Response> _handle(http.Request request) async {
+    if (offline) throw http.ClientException('offline');
+
+    requests.add(request.url.path);
+    await _gate?.future;
+    final body = request.body.isEmpty
+        ? const <String, Object?>{}
+        : jsonDecode(request.body) as Map<String, Object?>;
+    final email = body['email'] as String? ?? _tokens[request.headers['Authorization']?.split(' ').last];
+    final user = _users[email];
+
+    return switch (request.url.path) {
+      '/auth/sign-up/email' when !signupOpen => _fail(400, 'EMAIL_PASSWORD_SIGN_UP_DISABLED'),
+      '/auth/sign-up/email' => _signUp(email!, body['password']! as String),
+      '/auth/email-otp/request-password-reset' => _ok(),
+      '/auth/email-otp/reset-password' when user == null || body['otp'] != code => _fail(400, 'INVALID_OTP'),
+      '/auth/email-otp/reset-password' => _setPassword(user!, body['password']! as String),
+      '/auth/sign-in/email' when user == null || user.password != body['password'] => _fail(
+        401,
+        'INVALID_EMAIL_OR_PASSWORD',
+      ),
+      '/auth/sign-in/email' when !user!.verified => _fail(403, 'EMAIL_NOT_VERIFIED'),
+      '/auth/sign-in/email' => _signIn(email!, user!),
+      _ when user == null => _fail(401, 'UNAUTHORIZED'),
+      '/auth/delete-user' when user.password != body['password'] => _fail(400, 'INVALID_PASSWORD'),
+      '/auth/delete-user' => _delete(email!),
+      _ => _ok(),
+    };
+  }
+
+  http.Response _signUp(String email, String password) {
+    _users.putIfAbsent(email, () => _User('id-${email.split('@').first}', password));
+    return _ok();
+  }
+
+  http.Response _setPassword(_User user, String password) {
+    user
+      ..password = password
+      ..verified = true;
+    return _ok();
+  }
+
+  http.Response _signIn(String email, _User user) {
+    final token = 'token-${_tokens.length}-${user.id}';
+    _tokens[token] = email;
+
+    return http.Response(
+      jsonEncode({
+        'token': 'unsigned',
+        'user': {'id': user.id, 'email': email},
+      }),
+      200,
+      headers: {'set-auth-token': token},
+    );
+  }
+
+  http.Response _delete(String email) {
+    _users.remove(email);
+    return _ok();
+  }
+
+  String? get lastToken => _tokens.keys.lastOrNull;
+
+  static http.Response _ok() => http.Response('{"success":true}', 200);
+  static http.Response _fail(int status, String code) => http.Response(jsonEncode({'code': code}), status);
+}
+
+// Like files on a device, the data stays when the app closes a database.
+class MemoryDatabases implements UserDatabases {
+  final _files = <String, Database>{};
+
+  @override
+  AppDatabase open(String userId) => AppDatabase(
+    DatabaseConnection(
+      NativeDatabase.opened(_files.putIfAbsent(userId, sqlite3.openInMemory), closeUnderlyingOnClose: false),
+      closeStreamsSynchronously: true,
+    ),
+  );
+
+  @override
+  Future<void> delete(String userId) async => _files.remove(userId)?.close();
+
+  bool has(String userId) => _files.containsKey(userId);
+}
+
+class MemorySecretStore implements SecretStore {
+  String? secret;
+
+  @override
+  Future<String?> read() async => secret;
+
+  @override
+  Future<void> write(String secret) async => this.secret = secret;
+
+  @override
+  Future<void> clear() async => secret = null;
+}
+
+class MissingKeyring implements SecretStore {
+  static Never _fail() => throw PlatformException(code: 'unavailable');
+
+  @override
+  Future<String?> read() async => _fail();
+
+  @override
+  Future<void> write(String secret) async => _fail();
+
+  @override
+  Future<void> clear() async => _fail();
+}
+
+SessionController createSession(FakeServer server, UserDatabases databases, SecretStore secrets) =>
+    SessionController(
+      api: ApiClient(server.client, Uri.parse('http://api.test')),
+      databases: databases,
+      storage: SessionStorage(secrets),
+    );

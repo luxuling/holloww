@@ -10,6 +10,8 @@ dependencies:
   drift: ^2.36.0
   flutter:
     sdk: flutter
+  flutter_secure_storage: ^11.2.0
+  http: ^1.7.0
   material_ui: ^1.1.0
   path: ^1.9.1
   path_provider: ^2.1.7
@@ -20,6 +22,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   drift_dev: ^2.36.0
   build_runner: ^2.17.2
+  sqlite3: ^3.9.4
 
 flutter:
   uses-material-design: true

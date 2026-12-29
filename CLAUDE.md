@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## State
 
-holloww is a Mihon-style manga reader for Android and Linux with library, history and page progress synced between devices. `server/` has accounts, sync and content from the manga sources. `app/` is the Flutter app: navigation and the local database work, but it does not talk to the server yet.
+holloww is a Mihon-style manga reader for Android and Linux with library, history and page progress synced between devices. `server/` has accounts, sync and content from the manga sources. `app/` is the Flutter app: accounts, navigation and the local database work; browsing, reading and sync are not built yet.
 
 ## Commands
 
@@ -28,6 +28,7 @@ Run from `app/`. If `flutter` is not found, it is in `~/development/flutter/bin`
 
 ```sh
 flutter run -d linux                                          # or -d <phone id> from `flutter devices`
+adb reverse tcp:8787 tcp:8787                                 # lets a USB phone reach `bun run dev`
 flutter test
 flutter test test/services/library_service_test.dart          # one test file
 flutter analyze && dart format lib test
@@ -35,6 +36,8 @@ dart run build_runner build                                   # after changing l
 flutter build apk --release --target-platform android-arm64
 flutter build linux --release
 ```
+
+The app talks to `http://localhost:8787` unless built with `--dart-define=API_URL=https://...`.
 
 ## Architecture
 
@@ -53,6 +56,7 @@ Flutter app (SQLite, offline-first) -> Caddy -> Bun API -> Neon          account
 - Every table with user data needs `user_id` referencing `"user"` with `on delete cascade`; a test enforces it.
 - Sync pulls use a per-user server sequence, never timestamps. `updated_at` only decides which edit wins. The sequence must be reserved inside the same transaction as the rows, or devices skip changes.
 - In the app, screens read drift streams and write through `lib/services/`. Every write must mark its row `dirty` and keep `updated_at` increasing; `LibraryService` does both. A `deleted` library row stays, because history shows its title and cover.
+- `SessionController` owns the signed-in state and opens one database file per user ID. The token lives only in secure storage: `flutter_secure_storage` on Android and our own `linux/runner/secret_store.cc` on Linux, because that plugin crashes the app when no keyring is available.
 - Never run containers on this PC. Development and deployment containers use rootless Podman on the shared homelab host (`ssh albedo`).
 
 The pinned Zerouch knowledge pages and ADRs hold the reasoning and details.

@@ -45,6 +45,13 @@ class LibraryService {
     );
   }
 
+  Future<int> countUnsynced() async {
+    final library = _db.library.count(where: (row) => row.dirty.equals(true)).getSingle();
+    final progress = _db.progress.count(where: (row) => row.dirty.equals(true)).getSingle();
+
+    return await library + await progress;
+  }
+
   Future<void> addToLibrary(MangaInfo manga) => _saveManga(manga, deleted: false);
 
   Future<void> removeFromLibrary(MangaInfo manga) => _saveManga(manga, deleted: true);

@@ -1,22 +1,27 @@
-import 'package:drift/drift.dart' show DatabaseConnection;
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holloww/app.dart';
-import 'package:holloww/database/app_database.dart';
-import 'package:holloww/services/library_service.dart';
+import 'package:holloww/services/session_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
-void main() {
-  late AppDatabase db;
+import '../helpers/fake_server.dart';
 
-  setUp(() => db = AppDatabase(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true)));
-  tearDown(() => db.close());
+void main() {
+  late SessionController session;
+
+  setUp(() async {
+    session = createSession(
+      FakeServer()..addUser('ana@example.com', 'password'),
+      MemoryDatabases(),
+      MemorySecretStore(),
+    );
+    await session.signIn('ana@example.com', 'password');
+  });
 
   Future<void> pumpApp(WidgetTester tester, Size size) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(HollowwApp(library: LibraryService(db)));
+    await tester.pumpWidget(HollowwApp(session: session));
     await tester.pumpAndSettle();
   }
 
@@ -58,8 +63,12 @@ void main() {
 
   testWidgets('saved manga appears without a restart', (tester) async {
     await pumpApp(tester, const Size(360, 800));
-    await LibraryService(db)
-        .addToLibrary((sourceId: 'komiku', mangaKey: 'one-piece', title: 'One Piece', coverUrl: null));
+    await (session.value as SignedIn).library.addToLibrary((
+      sourceId: 'komiku',
+      mangaKey: 'one-piece',
+      title: 'One Piece',
+      coverUrl: null,
+    ));
     await tester.pumpAndSettle();
 
     expect(find.text('One Piece'), findsOneWidget);
