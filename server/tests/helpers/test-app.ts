@@ -3,6 +3,7 @@ import { createApp } from '../../src/app.ts'
 import { createAuth } from '../../src/services/auth.ts'
 import type { Email } from '../../src/services/email.ts'
 import { migrate } from '../../src/services/migrations.ts'
+import type { Source } from '../../src/types/source.ts'
 
 export const password = 'correct horse battery'
 
@@ -22,7 +23,13 @@ export const resetDatabase = async () => {
   await migrate(pool)
 }
 
-export const createTestApp = ({ signupOpen = true, sendEmail }: { signupOpen?: boolean; sendEmail?: () => Promise<void> } = {}) => {
+interface TestAppOptions {
+  signupOpen?: boolean
+  sendEmail?: () => Promise<void>
+  sources?: Source[]
+}
+
+export const createTestApp = ({ signupOpen = true, sendEmail, sources = [] }: TestAppOptions = {}) => {
   const emails: Email[] = []
   const app = createApp(
     createAuth({
@@ -33,7 +40,9 @@ export const createTestApp = ({ signupOpen = true, sendEmail }: { signupOpen?: b
       sendEmail: sendEmail ?? (async (email) => void emails.push(email)),
     }),
     pool,
+    sources,
   )
+
   const post = (path: string, body: object, { token, ip = `10.0.${requests >> 8}.${requests++ & 255}` }: PostOptions = {}) =>
     app.request(path, {
       method: 'POST',
@@ -45,8 +54,10 @@ export const createTestApp = ({ signupOpen = true, sendEmail }: { signupOpen?: b
       body: JSON.stringify(body),
     })
 
-  const getMe = (authorization?: string) =>
-    app.request('/me', { headers: authorization ? { Authorization: authorization } : {} })
+  const get = (path: string, authorization?: string) =>
+    app.request(path, { headers: authorization ? { Authorization: authorization } : {} })
+
+  const getMe = (authorization?: string) => get('/me', authorization)
 
   const lastCode = (email: string) => {
     const code = emails.findLast((sent) => sent.to === email)?.text.match(/^\d{6}$/m)?.[0]
@@ -81,5 +92,5 @@ export const createTestApp = ({ signupOpen = true, sendEmail }: { signupOpen?: b
     return getToken(email)
   }
 
-  return { app, emails, post, getMe, lastCode, signUp, requestCode, setPassword, signIn, getToken, createUser }
+  return { app, emails, post, get, getMe, lastCode, signUp, requestCode, setPassword, signIn, getToken, createUser }
 }

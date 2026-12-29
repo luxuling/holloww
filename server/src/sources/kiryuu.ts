@@ -21,6 +21,8 @@ const mangaSchema = z.object({
   }),
 })
 
+const slugSchema = mangaSchema.pick({ slug: true })
+
 type Manga = z.infer<typeof mangaSchema>
 
 const statuses: Record<string, MangaStatus> = {
@@ -101,6 +103,10 @@ const parseChapters = (html: string) => {
   }))
 }
 
+// Old chapters still point to earlier domains of the site, which no longer serve their uploads.
+const toCurrentDomain = (url: string, origin: string) =>
+  url.replace(/^https?:\/\/[^/]*kiryuu[^/]*(?=\/wp-content\/)/, origin)
+
 const parsePageUrls = (html: string) => {
   const urls: string[] = []
 
@@ -167,8 +173,14 @@ export const kiryuu = defineSource({
       getChapters: async (mangaKey) =>
         parseChapters(await site.getText(AJAX, { query: { action: 'chapter_list', manga_id: mangaKey, page: 1 } })),
 
-      getPageUrls: async (_mangaKey, chapterKey) =>
-        parsePageUrls(await site.getText('/', { query: { p: chapterKey } })),
+      // The site finds a chapter by the ID that ends its address and ignores the number before it.
+      // NOTE: the shorter /?p=<id> can lead to a different chapter.
+      getPageUrls: async (mangaKey, chapterKey) => {
+        const { slug } = await site.getJson(`${MANGA}/${mangaKey}`, slugSchema, { query: { _fields: 'slug' } })
+        const html = await site.getText(`/manga/${slug}/chapter-1.${chapterKey}/`)
+
+        return parsePageUrls(html).map((url) => toCurrentDomain(url, site.origin))
+      },
     }
   },
 })

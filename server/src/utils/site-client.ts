@@ -111,5 +111,5 @@ export const createSiteClient = ({ sourceId, baseUrl, requestsPerSecond }: SiteC
     }
   }
 
-  return { getText, getJson }
+  return { origin, getText, getJson }
 }

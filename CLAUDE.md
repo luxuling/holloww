@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## State
 
-holloww is a Mihon-style manga reader for Android and Linux with library, history and page progress synced between devices. `server/` has accounts, the manga sources and sync, but no content routes (HLW-5) yet. `app/` is the Flutter app: navigation and the local database work, but it does not talk to the server yet.
+holloww is a Mihon-style manga reader for Android and Linux with library, history and page progress synced between devices. `server/` has accounts, sync and content from the manga sources. `app/` is the Flutter app: navigation and the local database work, but it does not talk to the server yet.
 
 ## Commands
 
@@ -47,6 +47,7 @@ Flutter app (SQLite, offline-first) -> Caddy -> Bun API -> Neon          account
 - Sources are our own TypeScript adapters inside the Bun server: Komiku, Kiryuu and Shinigami. Mihon/Keiyoushi extensions are not supported.
 - To add a source: write `src/sources/<id>.ts` with `defineSource`, add it to `src/sources/index.ts`, then record its fixture. The shared contract in `tests/sources/` tests it automatically. Adapters contain only what is specific to their site; rate limits, timeouts, redirects, key and result checks, and errors live in `define-source.ts` and `utils/site-client.ts`.
 - The API accepts a known source ID plus keys, never a URL to fetch. Each adapter contacts only its own fixed hosts.
+- `src/routes/sources.ts` works for every registered source; adding one needs no route changes. Responses are cached in memory as JSON text.
 - User data is keyed by `source_id`, `manga_key` and `chapter_key`. Keys never contain a domain, because the sites change theirs.
 - Accounts use Better Auth. `src/app.ts` exposes only listed auth endpoints. Signup must finish with the emailed-code password reset, never with plain email verification, which allows account takeover.
 - Every table with user data needs `user_id` referencing `"user"` with `on delete cascade`; a test enforces it.

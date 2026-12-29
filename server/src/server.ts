@@ -3,6 +3,7 @@ import { pool } from './db.ts'
 import { env } from './env.ts'
 import { createAuth } from './services/auth.ts'
 import { createResendSender, printEmail } from './services/email.ts'
+import { sources } from './sources/index.ts'
 
 const sendEmail =
   env.RESEND_API_KEY && env.EMAIL_FROM
@@ -17,6 +18,6 @@ const auth = createAuth({
   sendEmail,
 })
 
-const server = Bun.serve({ fetch: createApp(auth, pool).fetch, port: env.PORT })
+const server = Bun.serve({ fetch: createApp(auth, pool, sources).fetch, port: env.PORT })
 
 console.log(`holloww server on ${server.url}, signup ${env.SIGNUP_OPEN ? 'open' : 'closed'}`)

@@ -1,6 +1,9 @@
 import { z } from 'zod'
 
-const imageUrlSchema = z.url({ protocol: /^https$/ })
+// Sites also publish image addresses with raw spaces or http, which not every HTTP client accepts.
+const imageUrlSchema = z
+  .url({ protocol: /^https?$/ })
+  .transform((url) => new URL(url).href.replace(/^http:/, 'https:'))
 
 export const mangaSummarySchema = z.object({
   key: z.string(),

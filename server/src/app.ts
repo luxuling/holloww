@@ -4,8 +4,11 @@ import type { Pool } from 'pg'
 import { ZodError } from 'zod'
 
 import { requireUser } from './middleware/require-user.ts'
+import { createSourcesRoute } from './routes/sources.ts'
 import { createSyncRoute } from './routes/sync.ts'
 import type { Auth } from './services/auth.ts'
+import type { Source } from './types/source.ts'
+import { SourceError } from './utils/source-error.ts'
 
 // NOTE: Better Auth has more endpoints, including ones that create accounts. Expose only what the app uses.
 const authEndpoints = [
@@ -18,7 +21,9 @@ const authEndpoints = [
   'POST /auth/delete-user',
 ]
 
-export const createApp = (auth: Auth, pool: Pool) => {
+const sourceErrorStatus = { 'not-found': 404, changed: 502, unavailable: 503 } as const
+
+export const createApp = (auth: Auth, pool: Pool, sources: Source[]) => {
   const app = new Hono()
 
   app.get('/health', (c) => c.json({ ok: true }))
@@ -30,6 +35,7 @@ export const createApp = (auth: Auth, pool: Pool) => {
   app.get('/me', requireUser(auth), (c) => c.json({ id: c.get('userId') }))
 
   app.route('/', createSyncRoute(auth, pool))
+  app.route('/', createSourcesRoute(auth, sources))
 
   app.notFound((c) => c.json({ error: 'not found' }, 404))
 
@@ -37,6 +43,12 @@ export const createApp = (auth: Auth, pool: Pool) => {
     if (error instanceof ZodError) return c.json({ error: error.issues }, 400)
     if (error instanceof SyntaxError) return c.json({ error: 'invalid JSON' }, 400)
     if (error instanceof HTTPException) return c.json({ error: error.message }, error.status)
+
+    if (error instanceof SourceError) {
+      if (error.kind !== 'not-found') console.error(error)
+
+      return c.json({ error: error.kind, source: error.sourceId }, sourceErrorStatus[error.kind])
+    }
 
     console.error(error)
 
