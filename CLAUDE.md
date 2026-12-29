@@ -57,6 +57,8 @@ Flutter app (SQLite, offline-first) -> Cloudflare Tunnel -> Bun API -> Neon     
 - Sources are our own TypeScript adapters inside the Bun server: Komiku, Kiryuu and Shinigami. Mihon/Keiyoushi extensions are not supported.
 - To add a source: write `src/sources/<id>.ts` with `defineSource`, add it to `src/sources/index.ts`, then record its fixture. The shared contract in `tests/sources/` tests it automatically. Adapters contain only what is specific to their site; rate limits, timeouts, redirects, key and result checks, and errors live in `define-source.ts` and `utils/site-client.ts`.
 - The API accepts a known source ID plus keys, never a URL to fetch. Each adapter contacts only its own fixed hosts.
+- In production all requests to source sites go through the Cloudflare Worker in `server/relay/`, so the sites never see the homelab's address. The server does not start without it. When a site moves, change `ALLOWED_ORIGINS` in `relay/wrangler.json` too and run `bun run relay:deploy` with the relay account's login (see the Deployment page).
+- Run `bun run sources:check` after changing `site-client.ts` or a source. The fixtures do not contain the largest real responses.
 - `src/routes/sources.ts` works for every registered source; adding one needs no route changes. Responses are cached in memory as JSON text.
 - User data is keyed by `source_id`, `manga_key` and `chapter_key`. Keys never contain a domain, because the sites change theirs.
 - Accounts use Better Auth. `src/app.ts` exposes only listed auth endpoints. Signup must finish with the emailed-code password reset, never with plain email verification, which allows account takeover.

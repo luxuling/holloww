@@ -12,7 +12,10 @@ export const fixturePath = (sourceId: string) =>
 const requestKey = (input: string | URL | Request, init?: RequestInit) => {
   const form = init?.body instanceof FormData ? JSON.stringify([...init.body.entries()]) : ''
 
-  return `${init?.method ?? 'GET'} ${input} ${form}`.trim()
+  // Through the relay every request has the same address, so use the one it is meant for.
+  const url = new Headers(init?.headers).get('X-Relay-Url') ?? input
+
+  return `${init?.method ?? 'GET'} ${url} ${form}`.trim()
 }
 
 const withFetch = async <T>(replacement: typeof fetch, run: () => Promise<T>) => {
@@ -41,7 +44,9 @@ export const recordFetch = async <T>(run: () => Promise<T>) => {
       const headers: Record<string, string> = location ? { location } : {}
       fixture[requestKey(input, init)] = { status: res.status, headers, body }
 
-      return new Response(body, { status: res.status, headers })
+      const relayed = res.headers.get('X-Relayed')
+
+      return new Response(body, { status: res.status, headers: { ...headers, ...(relayed && { 'X-Relayed': relayed }) } })
     }),
     run,
   )

@@ -8,6 +8,7 @@
     "db:migrate": "bun scripts/migrate.ts",
     "db:test": "scripts/test-db.sh",
     "test": "bun test",
+    "relay:deploy": "bunx wrangler@4.177.0 deploy --config relay/wrangler.json",
     "sources:check": "bun scripts/check-sources.ts",
     "typecheck": "tsc --noEmit"
   },
