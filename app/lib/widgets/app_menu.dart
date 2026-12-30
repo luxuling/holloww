@@ -13,11 +13,18 @@ typedef MenuEntry = ({String label, Widget? leading, bool isSelected, VoidCallba
 typedef MenuAction = (String label, VoidCallback onSelected);
 
 class AppMenu extends StatefulWidget {
-  const AppMenu({required this.entries, required this.builder, this.offset = _offset, super.key});
+  const AppMenu({
+    required this.entries,
+    required this.builder,
+    this.offset = _offset,
+    this.itemWidth = 180,
+    super.key,
+  });
 
   final List<MenuEntry> entries;
   final Widget Function(BuildContext context, VoidCallback toggle) builder;
   final Offset offset;
+  final double itemWidth;
 
   @override
   State<AppMenu> createState() => _AppMenuState();
@@ -49,9 +56,10 @@ class _AppMenuState extends State<AppMenu> {
             padding: EdgeInsets.only(top: index == 0 ? 0 : 4),
             child: MenuItemButton(
               onPressed: entry.onSelected,
-              style: entry.isSelected
-                  ? const ButtonStyle(backgroundColor: WidgetStatePropertyAll(AppColors.raised))
-                  : null,
+              style: ButtonStyle(
+                minimumSize: WidgetStatePropertyAll(Size(widget.itemWidth, 52)),
+                backgroundColor: entry.isSelected ? const WidgetStatePropertyAll(AppColors.raised) : null,
+              ),
               leadingIcon: entry.leading,
               trailingIcon: entry.isSelected
                   ? const AppIcon(AppIcons.check, semanticLabel: 'Selected')

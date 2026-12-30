@@ -53,7 +53,11 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
     (
       destination: (label: 'Settings', icon: AppIcons.settings, selectedIcon: AppIcons.settingsFilled),
-      screen: SettingsScreen(session: widget.session, account: widget.account),
+      screen: SettingsScreen(
+        session: widget.session,
+        account: widget.account,
+        version: widget.updates?.currentVersion ?? '',
+      ),
     ),
   ];
 

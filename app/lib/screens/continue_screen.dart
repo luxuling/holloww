@@ -3,11 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../models/content.dart';
 import '../services/content_service.dart';
 import '../services/library_service.dart';
+import '../theme/app_icons.dart';
 import '../utils/loaders.dart';
 import '../utils/resume.dart';
 import '../widgets/load_error.dart';
 import '../widgets/message_view.dart';
 import '../widgets/pattern_art.dart';
+import '../widgets/reader/loading_chapter.dart';
+import '../widgets/round_icon_button.dart';
 import 'reader_screen.dart';
 
 typedef _Resume = ({List<Chapter> chapters, int? index});
@@ -49,20 +52,39 @@ class _ContinueScreenState extends State<ContinueScreen> {
         content: widget.content,
         library: widget.library,
       ),
-      (_Resume(), _) => Scaffold(
-        appBar: AppBar(title: Text(widget.manga.title)),
-        body: const MessageView(
+      (_Resume(), _) => _buildFrame(
+        context,
+        const MessageView(
           pattern: Pattern.squares,
           title: 'No chapters',
           message: 'The site no longer lists any chapters for this manga.',
         ),
       ),
-      (_, final error) => Scaffold(
-        appBar: AppBar(title: Text(widget.manga.title)),
-        body: error == null
-            ? const Center(child: CircularProgressIndicator())
-            : LoadError(error: error, onRetry: _resume.load),
-      ),
+      (_, final error?) => _buildFrame(context, LoadError(error: error, onRetry: _resume.load)),
+      _ => _buildFrame(context, LoadingChapter(name: widget.manga.title)),
     },
+  );
+
+  Widget _buildFrame(BuildContext context, Widget child) => Scaffold(
+    backgroundColor: Colors.black,
+    body: Stack(
+      children: [
+        Positioned.fill(child: child),
+        Positioned(
+          top: 0,
+          left: 0,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: RoundIconButton(
+                icon: AppIcons.arrowLeft,
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: () => Navigator.maybePop(context),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
   );
 }

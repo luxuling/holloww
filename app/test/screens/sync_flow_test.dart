@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:holloww/app.dart';
 import 'package:holloww/services/library_service.dart';
 import 'package:holloww/services/session_controller.dart';
+import 'package:holloww/widgets/auth_layout.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_server.dart';
@@ -125,7 +126,7 @@ void main() {
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign in to holloww'), findsOneWidget);
+    expect(find.byType(WelcomeLayout), findsOneWidget);
     expect(syncs(), 2);
   });
 }

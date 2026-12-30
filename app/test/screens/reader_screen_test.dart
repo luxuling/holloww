@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/gestures.dart';
@@ -9,6 +10,8 @@ import 'package:holloww/models/reader_mode.dart';
 import 'package:holloww/screens/reader_screen.dart';
 import 'package:holloww/services/library_service.dart';
 import 'package:holloww/services/session_controller.dart';
+import 'package:holloww/widgets/reader/page_placeholder.dart';
+import 'package:holloww/widgets/reader/reader_bars.dart';
 import 'package:holloww/widgets/reader/reader_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -43,12 +46,20 @@ void main() {
     library = (session.value as SignedIn).library;
   });
 
-  Future<void> open(WidgetTester tester, {ReaderMode? mode, int chapter = 2, int height = 150}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    ReaderMode? mode,
+    int chapter = 2,
+    int height = 150,
+    Completer<void>? gate,
+    bool settle = true,
+  }) async {
     tester.view.physicalSize = const Size(400, 600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     addTearDown(imageCache.clear);
-    images = await FakePageImages.create(tester, height: height);
+    images = await FakePageImages.create(tester, height: height)
+      ..gate = gate;
     if (mode != null) await library.setReaderMode(manga, mode);
 
     await tester.pumpWidget(
@@ -64,7 +75,15 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+      return;
+    }
+
+    // A page that waits shows a spinner, which never settles.
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
   }
 
   Future<ChapterProgress?> saved(WidgetTester tester, [int chapter = 2]) async {
@@ -78,6 +97,13 @@ void main() {
       await tester.sendKeyEvent(key);
       await tester.pumpAndSettle();
     }
+  }
+
+  int shownPage(WidgetTester tester) {
+    final bar = tester.widget<ReaderBottomBar>(find.byType(ReaderBottomBar));
+    expect(bar.pageCount, pageCount);
+
+    return bar.page + 1;
   }
 
   Finder page(int number) => find.bySemanticsLabel('Page $number');
@@ -209,7 +235,7 @@ void main() {
         await open(tester, mode: mode);
         await press(tester, LogicalKeyboardKey.enter);
 
-        expect(find.text('6 / 8'), findsOneWidget, reason: mode.label);
+        expect(shownPage(tester), 6, reason: mode.label);
       }
     });
 
@@ -279,7 +305,7 @@ void main() {
       await press(tester, LogicalKeyboardKey.enter);
 
       expect(find.text('Chapter 3'), findsOneWidget);
-      expect(find.text('1 / 8'), findsOneWidget);
+      expect(shownPage(tester), 1);
       expect((await saved(tester))!.read, isTrue);
       expect((await saved(tester))!.lastPage, pageCount - 1);
       expect((await saved(tester, 3))!.read, isFalse);
@@ -299,7 +325,7 @@ void main() {
         await press(tester, LogicalKeyboardKey.enter);
 
         expect(find.text('Chapter 3'), findsOneWidget, reason: mode.label);
-        expect(find.text('2 / 8'), findsOneWidget, reason: mode.label);
+        expect(shownPage(tester), 2, reason: mode.label);
         expect((await saved(tester, 3))!.lastPage, 1);
       }
     });
@@ -324,18 +350,18 @@ void main() {
       await tester.pumpAndSettle();
       await press(tester, LogicalKeyboardKey.enter);
       expect(find.text('Chapter 3'), findsOneWidget);
-      expect(find.text('1 / 8'), findsOneWidget);
+      expect(shownPage(tester), 1);
     });
 
     testWidgets('the slider covers only the chapter on screen', (tester) async {
       await open(tester, mode: ReaderMode.leftToRight);
       await press(tester, LogicalKeyboardKey.arrowRight, pageCount + 2);
       await press(tester, LogicalKeyboardKey.enter);
-      await tester.tapAt(tester.getTopLeft(find.byType(Slider)) + const Offset(26, 24));
+      await tester.tapAt(tester.getTopLeft(find.byType(Slider)) + const Offset(18, 24));
       await tester.pumpAndSettle();
 
       expect(find.text('Chapter 3'), findsOneWidget);
-      expect(find.text('1 / 8'), findsOneWidget);
+      expect(shownPage(tester), 1);
     });
 
     testWidgets('keys and buttons change chapter and stop at both ends', (tester) async {
@@ -368,6 +394,32 @@ void main() {
     expect(images.preloaded.last, url(3, 3));
   });
 
+  testWidgets('pages that arrive late do not move the reader', (tester) async {
+    await library.saveProgress(manga, (key: '2', name: 'Chapter 2', number: 2), page: 4, read: false);
+    final gate = Completer<void>();
+    await open(tester, height: 700, gate: gate, settle: false);
+    expect(rectOf(tester, 5).top, 0);
+    expect(find.byType(PagePlaceholder), findsWidgets);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(rectOf(tester, 5).top, 0);
+    expect(rectOf(tester, 5).height, 2800);
+    expect((await saved(tester))!.lastPage, 4);
+  });
+
+  testWidgets('keys work again after choosing a mode from the menu', (tester) async {
+    await open(tester);
+    await press(tester, LogicalKeyboardKey.enter);
+    await tester.tap(find.byTooltip('Reading mode'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Left to right'));
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.arrowRight);
+
+    expect(shownPage(tester), 2);
+  });
+
   testWidgets('one failed page can be loaded again in place', (tester) async {
     await open(tester, mode: ReaderMode.leftToRight);
     images.broken.add(url(2, 4));
@@ -391,7 +443,7 @@ void main() {
     await tester.tap(find.text('Right to left'));
     await tester.pumpAndSettle();
     expect(find.byType(PageView), findsOneWidget);
-    expect(find.text('3 / 8'), findsOneWidget);
+    expect(shownPage(tester), 3);
     expect(await library.getReaderMode(manga), ReaderMode.rightToLeft);
   });
 
@@ -399,10 +451,10 @@ void main() {
     for (final mode in [ReaderMode.strip, ReaderMode.leftToRight]) {
       await open(tester, mode: mode);
       await press(tester, LogicalKeyboardKey.enter);
-      await tester.tapAt(tester.getTopRight(find.byType(Slider)) + const Offset(-26, 24));
+      await tester.tapAt(tester.getTopRight(find.byType(Slider)) + const Offset(-18, 24));
       await tester.pumpAndSettle();
 
-      expect(find.text('8 / 8'), findsOneWidget, reason: mode.label);
+      expect(shownPage(tester), 8, reason: mode.label);
     }
   });
 }

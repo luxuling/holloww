@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_text.dart';
 import '../utils/error_message.dart';
 
 typedef Submit = Future<void> Function();
@@ -10,11 +11,16 @@ class FormPanel extends StatefulWidget {
     required this.onSubmit,
     required this.fields,
     this.actions,
+    this.submitIcon,
+    this.isTall = false,
     super.key,
   });
 
   final String submitLabel;
   final Submit onSubmit;
+  final Widget? submitIcon;
+  // For a form that fills a screen, not a sheet.
+  final bool isTall;
   final List<Widget> Function(VoidCallback submit) fields;
   final List<Widget> Function({required bool enabled, required ValueChanged<Submit> run})? actions;
 
@@ -65,13 +71,18 @@ class _FormPanelState extends State<FormPanel> {
             if (error != null) ...[
               Semantics(
                 liveRegion: true,
-                child: Text(error, style: TextStyle(color: colors.error)),
+                child: Text(error, style: AppText.body.copyWith(color: colors.error)),
               ),
               const SizedBox(height: 16),
             ],
-            FilledButton(
+            if (widget.isTall) const SizedBox(height: 10),
+            FilledButton.icon(
+              style: widget.isTall
+                  ? const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(64, 56)))
+                  : null,
               onPressed: _pending ? null : _submit,
-              child: _pending
+              icon: _pending ? null : widget.submitIcon,
+              label: _pending
                   ? const SizedBox.square(
                       dimension: 20,
                       child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Working'),

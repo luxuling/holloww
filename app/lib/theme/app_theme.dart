@@ -141,10 +141,16 @@ ThemeData buildTheme({Color background = AppColors.background}) => ThemeData(
     contentTextStyle: AppText.body.copyWith(color: AppColors.text),
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
   ),
-  sliderTheme: const SliderThemeData(
+  sliderTheme: SliderThemeData(
     activeTrackColor: AppColors.white,
     inactiveTrackColor: AppColors.line,
     thumbColor: AppColors.white,
+    trackHeight: 4,
+    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10, elevation: 0),
+    tickMarkShape: SliderTickMarkShape.noTickMark,
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    valueIndicatorColor: AppColors.raised,
+    valueIndicatorTextStyle: const TextStyle(color: AppColors.white),
   ),
   listTileTheme: ListTileThemeData(
     iconColor: AppColors.text,

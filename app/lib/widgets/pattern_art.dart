@@ -31,33 +31,35 @@ class PatternArt extends StatelessWidget {
   );
 }
 
-// The pattern in the top right corner behind a heading, fading out below it.
+// A pattern behind a heading, fading out below it.
 class HeaderPattern extends StatelessWidget {
   const HeaderPattern(
     this.pattern, {
     required this.width,
     required this.top,
-    required this.right,
+    this.right,
     required this.opacity,
     this.fadeStart = 110,
+    this.fadeHeight = 110,
     super.key,
   });
-
-  static const _fadeHeight = 110.0;
 
   final Pattern pattern;
   final double width;
   final double top;
-  final double right;
+  // Null centers the pattern.
+  final double? right;
   final double opacity;
   final double fadeStart;
+  final double fadeHeight;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: ClipRect(
       child: SizedBox(
-        height: fadeStart + _fadeHeight,
+        height: fadeStart + fadeHeight,
         child: Stack(
+          alignment: Alignment.topCenter,
           children: [
             Positioned(
               top: top,

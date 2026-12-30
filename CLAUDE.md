@@ -73,6 +73,8 @@ Flutter app (SQLite, offline-first) -> Cloudflare Tunnel -> Bun API -> Neon     
 - For a single read of the database use a `get...` method of `LibraryService`, not `.first` on a `watch...` stream, which hangs in widget tests.
 - Load remote data with `Loader` or `PagedLoader` from `lib/utils/loaders.dart`. Each belongs to one query: for a new query, dispose it and create another, so late answers are dropped.
 - The reader's long strip (`lib/widgets/reader/strip_view.dart`) computes every page's position from its aspect ratio. Keep it that way: Flutter's normal lists remember old positions, so zooming or late images would move the reader's place.
+- What the reader shows for a page that is loading or failed fills the space it is given (`page_placeholder.dart`, `reader_page.dart`). It must never decide a page's size.
+- The code field draws six boxes under one text field (`code_field.dart`). Do not split it: pasting, autofill and screen readers need one field.
 - `SyncService` moves data and `SyncController` decides when. A new column in a synced table must be added to the server schema and to the JSON functions in `sync_service.dart`.
 - A library row created only because a chapter was read gets `updated_at` 0, so it can never remove the manga from another device's library.
 - After changing `lib/database/`, raise `schemaVersion`, add an `onUpgrade` step and test it. Devices already hold older databases.
