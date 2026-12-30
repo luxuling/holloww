@@ -3,14 +3,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/api_client.dart';
 import '../services/session_controller.dart';
-import '../theme/app_colors.dart';
-import '../theme/app_text.dart';
 import '../utils/error_message.dart';
+import '../widgets/auth_layout.dart';
+import '../widgets/code_field.dart';
 import '../widgets/form_panel.dart';
 import '../widgets/labeled_field.dart';
 import '../widgets/password_field.dart';
 
-enum _Step { signIn, signUp, resetPassword, enterCode }
+enum _Step { welcome, signIn, signUp, resetPassword, enterCode }
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({required this.session, this.expiredEmail, super.key});
@@ -26,7 +26,9 @@ class _AuthScreenState extends State<AuthScreen> {
   late final _email = TextEditingController(text: widget.expiredEmail);
   final _password = TextEditingController();
   final _code = TextEditingController();
-  _Step _step = _Step.signIn;
+  late final _steps = [widget.expiredEmail == null ? _Step.welcome : _Step.signIn];
+
+  _Step get _step => _steps.last;
 
   String get _emailText => _email.text.trim();
 
@@ -38,11 +40,16 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
+  // Returns to a step that was already open instead of opening it twice, so going back never loops.
   void _show(_Step step) => setState(() {
     if (_step != _Step.enterCode && step != _Step.enterCode) _password.clear();
     _code.clear();
-    _step = step;
+
+    final opened = _steps.indexOf(step);
+    opened == -1 ? _steps.add(step) : _steps.removeRange(opened + 1, _steps.length);
   });
+
+  void _goBack() => _show(_steps[_steps.length - 2]);
 
   Future<void> _signIn() async {
     try {
@@ -50,18 +57,21 @@ class _AuthScreenState extends State<AuthScreen> {
       TextInput.finishAutofillContext();
     } on ApiException catch (error) {
       if (error.code != 'EMAIL_NOT_VERIFIED') rethrow;
-      await _requestCode();
+      await _requestCode(from: _Step.signIn);
     }
   }
 
   Future<void> _signUp() async {
     await widget.session.auth.signUp(_emailText, _password.text);
-    await _requestCode();
+    await _requestCode(from: _Step.signUp);
   }
 
-  Future<void> _requestCode() async {
+  // Someone who went back while waiting stays where they went.
+  Future<void> _requestCode({required _Step from}) async {
+    if (!mounted || _step != from) return;
+
     await widget.session.auth.sendCode(_emailText);
-    if (mounted) _show(_Step.enterCode);
+    if (mounted && _step == from) _show(_Step.enterCode);
   }
 
   Future<void> _resendCode() async {
@@ -73,17 +83,30 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _submitCode() async {
-    await widget.session.finishWithCode(_emailText, _code.text.trim(), _password.text);
+    await widget.session.finishWithCode(_emailText, _code.text, _password.text);
     TextInput.finishAutofillContext();
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+    canPop: _steps.length == 1,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _goBack();
+    },
+    child: Scaffold(
+      body: _step == _Step.welcome
+          ? WelcomeLayout(onSignIn: () => _show(_Step.signIn), onSignUp: () => _show(_Step.signUp))
+          : _buildStep(),
+    ),
+  );
+
+  Widget _buildStep() {
     final (title, description) = switch (_step) {
-      _Step.signIn when widget.expiredEmail != null => (
+      _Step.welcome || _Step.signIn when widget.expiredEmail != null => (
         'Sign in again',
         'Your session ended. Your library and history are still on this device.',
       ),
+      _Step.welcome ||
       _Step.signIn => ('Sign in to holloww', 'Your library and history follow you between devices.'),
       _Step.signUp => (
         'Create an account',
@@ -97,36 +120,19 @@ class _AuthScreenState extends State<AuthScreen> {
       ),
     };
 
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(title, style: AppText.h1.copyWith(color: AppColors.white)),
-                  ),
-                  const SizedBox(height: 8),
-                  SelectableText(description, style: AppText.body.copyWith(color: AppColors.textSoft)),
-                  const SizedBox(height: 24),
-                  _buildForm(),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+    return AuthLayout(
+      key: ValueKey(_step),
+      title: title,
+      description: description,
+      onBack: _steps.length == 1 ? null : _goBack,
+      child: _buildForm(),
     );
   }
 
   Widget _buildForm() => switch (_step) {
-    _Step.signIn => FormPanel(
+    _Step.welcome || _Step.signIn => FormPanel(
       key: const ValueKey(_Step.signIn),
+      isTall: true,
       submitLabel: 'Sign in',
       onSubmit: _signIn,
       fields: (submit) => [
@@ -134,7 +140,7 @@ class _AuthScreenState extends State<AuthScreen> {
         PasswordField(controller: _password, onSubmitted: submit),
       ],
       actions: ({required enabled, required run}) => [
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         TextButton(
           onPressed: enabled ? () => _show(_Step.resetPassword) : null,
           child: const Text('Forgot password?'),
@@ -147,8 +153,9 @@ class _AuthScreenState extends State<AuthScreen> {
     ),
     _Step.signUp || _Step.resetPassword => FormPanel(
       key: ValueKey(_step),
+      isTall: true,
       submitLabel: _step == _Step.signUp ? 'Create account' : 'Send code',
-      onSubmit: _step == _Step.signUp ? _signUp : _requestCode,
+      onSubmit: _step == _Step.signUp ? _signUp : () => _requestCode(from: _Step.resetPassword),
       fields: (submit) => [
         _EmailField(controller: _email),
         PasswordField(
@@ -159,7 +166,7 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
       ],
       actions: ({required enabled, required run}) => [
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         TextButton(
           onPressed: enabled ? () => _show(_Step.signIn) : null,
           child: const Text('Back to sign in'),
@@ -168,11 +175,12 @@ class _AuthScreenState extends State<AuthScreen> {
     ),
     _Step.enterCode => FormPanel(
       key: const ValueKey(_Step.enterCode),
+      isTall: true,
       submitLabel: 'Continue',
       onSubmit: _submitCode,
-      fields: (submit) => [_CodeField(controller: _code, onSubmitted: submit)],
+      fields: (submit) => [CodeField(controller: _code, onSubmitted: submit)],
       actions: ({required enabled, required run}) => [
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         TextButton(onPressed: enabled ? () => run(_resendCode) : null, child: const Text('Send a new code')),
         TextButton(
           onPressed: enabled ? () => _show(_Step.signIn) : null,
@@ -201,30 +209,6 @@ class _EmailField extends StatelessWidget {
       validator: (value) =>
           RegExp(r'^\S+@\S+\.\S+$').hasMatch((value ?? '').trim()) ? null : 'Enter an email address',
       decoration: const InputDecoration(hintText: 'Your email address'),
-    ),
-  );
-}
-
-class _CodeField extends StatelessWidget {
-  const _CodeField({required this.controller, required this.onSubmitted});
-
-  final TextEditingController controller;
-  final VoidCallback onSubmitted;
-
-  @override
-  Widget build(BuildContext context) => LabeledField(
-    label: 'Code',
-    child: TextFormField(
-      controller: controller,
-      autofocus: true,
-      keyboardType: TextInputType.number,
-      autofillHints: const [AutofillHints.oneTimeCode],
-      textInputAction: TextInputAction.done,
-      onEditingComplete: keepFocus,
-      onFieldSubmitted: (_) => onSubmitted(),
-      validator: (value) =>
-          RegExp(r'^\d{6}$').hasMatch((value ?? '').trim()) ? null : 'Enter the 6 digits from the email',
-      decoration: const InputDecoration(hintText: 'The 6 digits from the email'),
     ),
   );
 }

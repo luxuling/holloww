@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -17,6 +18,8 @@ class FakePageImages implements PageImages {
   final ui.Image _image;
   final broken = <String>{};
   final preloaded = <String>[];
+  // Images wait for it, as on a slow connection.
+  Completer<void>? gate;
 
   @override
   ImageProvider provide(String url) => _FakeImage(this, url);
@@ -36,11 +39,15 @@ class _FakeImage extends ImageProvider<_FakeImage> {
 
   @override
   ImageStreamCompleter loadImage(_FakeImage key, ImageDecoderCallback decode) => OneFrameImageStreamCompleter(
-    images.broken.contains(url)
-        ? Future.error(StateError('broken'))
-        : Future.value(ImageInfo(image: images._image.clone())),
+    images.broken.contains(url) ? Future.error(StateError('broken')) : _load(),
     informationCollector: null,
   );
+
+  Future<ImageInfo> _load() async {
+    await images.gate?.future;
+
+    return ImageInfo(image: images._image.clone());
+  }
 
   @override
   bool operator ==(Object other) => other is _FakeImage && other.url == url && other.images == images;

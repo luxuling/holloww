@@ -1,11 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../theme/app_colors.dart';
+import '../../theme/app_text.dart';
+import '../pattern_art.dart';
+
+const _errorBackground = Color(0xFF0F0F0F);
+
 class ReaderPage extends StatefulWidget {
   const ReaderPage({
     required this.image,
     required this.number,
     required this.width,
     required this.fit,
+    required this.placeholder,
     this.onAspectRatio,
     super.key,
   });
@@ -14,6 +21,7 @@ class ReaderPage extends StatefulWidget {
   final int number;
   final double width;
   final BoxFit fit;
+  final Widget placeholder;
   final ValueChanged<double>? onAspectRatio;
 
   @override
@@ -58,8 +66,9 @@ class _ReaderPageState extends State<ReaderPage> {
       height: widget.fit == BoxFit.fill ? double.infinity : null,
       semanticLabel: 'Page ${widget.number}',
       gaplessPlayback: true,
-      loadingBuilder: (context, child, progress) =>
-          progress == null ? child : const Center(child: CircularProgressIndicator()),
+      // Not loadingBuilder, which says nothing until the first bytes have arrived.
+      frameBuilder: (context, child, frame, _) =>
+          frame == null ? SizedBox.expand(child: widget.placeholder) : child,
       errorBuilder: (context, error, _) => _PageError(number: widget.number, onRetry: _retry),
     ),
   );
@@ -108,16 +117,26 @@ class _PageError extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text("Page $number didn't load", style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 16),
-          FilledButton(onPressed: onRetry, child: const Text('Try again')),
-        ],
+  Widget build(BuildContext context) => SizedBox.expand(
+    child: ColoredBox(
+      color: _errorBackground,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            children: [
+              const PatternArt(Pattern.star, width: 238, opacity: 0.35),
+              const SizedBox(height: 31),
+              Text("Page $number didn't load", style: AppText.title.copyWith(color: AppColors.white)),
+              const SizedBox(height: 18),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 168),
+                child: FilledButton(onPressed: onRetry, child: const Text('Try again')),
+              ),
+            ],
+          ),
+        ),
       ),
     ),
   );

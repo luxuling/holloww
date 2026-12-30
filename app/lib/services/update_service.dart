@@ -6,20 +6,21 @@ import 'package:http/http.dart' as http;
 typedef _Version = (int major, int minor, int patch);
 
 class UpdateService extends ValueNotifier<String?> {
-  UpdateService(this._http, this._currentVersion) : super(null);
+  UpdateService(this._http, this.currentVersion) : super(null);
 
   static final _latestRelease = Uri.parse('https://api.github.com/repos/luxuling/holloww/releases/latest');
   static const _timeout = Duration(seconds: 10);
 
   final http.Client _http;
-  final String _currentVersion;
+  // Empty in builds that are not releases.
+  final String currentVersion;
   bool _checked = false;
 
   static Uri releasePage(String version) =>
       Uri.parse('https://github.com/luxuling/holloww/releases/tag/v$version');
 
   Future<void> check() async {
-    final current = _parse(_currentVersion);
+    final current = _parse(currentVersion);
     if (_checked || current == null) return;
     _checked = true;
 

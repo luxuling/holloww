@@ -1,10 +1,12 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:holloww/widgets/app_sheet.dart';
-import 'package:holloww/widgets/labeled_field.dart';
 import 'package:holloww/app.dart';
 import 'package:holloww/services/api_client.dart';
 import 'package:holloww/services/session_controller.dart';
 import 'package:holloww/services/session_storage.dart';
+import 'package:holloww/widgets/app_sheet.dart';
+import 'package:holloww/widgets/auth_layout.dart';
+import 'package:holloww/widgets/labeled_field.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_server.dart';
@@ -21,11 +23,19 @@ void main() {
     databases = MemoryDatabases();
   });
 
-  Future<SessionController> pumpApp(WidgetTester tester, {SecretStore? secrets}) async {
+  Future<SessionController> pumpApp(
+    WidgetTester tester, {
+    SecretStore? secrets,
+    bool openSignIn = true,
+  }) async {
     final session = createSession(server, databases, secrets ?? MemorySecretStore());
     await session.restore();
     await tester.pumpWidget(HollowwApp(session: session));
     await tester.pumpAndSettle();
+    if (openSignIn && find.byType(WelcomeLayout).evaluate().isNotEmpty) {
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+    }
 
     return session;
   }
@@ -91,6 +101,60 @@ void main() {
     expect(session.value, isA<SignedIn>());
   });
 
+  testWidgets('going back follows the steps that were opened', (tester) async {
+    await pumpApp(tester, openSignIn: false);
+    await tap(tester, 'Create an account');
+    await fill(tester, password);
+    await tap(tester, 'Create account');
+    expect(find.text('Enter the code'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create an account'), findsOneWidget);
+    expect(find.text(email), findsOneWidget);
+
+    await tap(tester, 'Back to sign in');
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('Create an account'), findsOneWidget);
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(WelcomeLayout), findsOneWidget);
+  });
+
+  testWidgets('going back while the code is requested does not jump forward', (tester) async {
+    await pumpApp(tester, openSignIn: false);
+    await tap(tester, 'Create an account');
+    await fill(tester, password);
+    final gate = server.pause();
+    await tester.tap(find.text('Create account'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(WelcomeLayout), findsOneWidget);
+  });
+
+  testWidgets('the code field takes a pasted code with spaces and nothing but digits', (tester) async {
+    await pumpApp(tester);
+    await tap(tester, 'Create an account');
+    await fill(tester, password);
+    await tap(tester, 'Create account');
+    await tap(tester, 'Continue');
+    expect(find.text('Enter the 6 digits from the email'), findsOneWidget);
+
+    await tester.enterText(field('Code'), ' 123 456 7');
+    await tester.pump();
+    for (final digit in FakeServer.code.split('')) {
+      expect(find.text(digit), findsOneWidget);
+    }
+    expect(find.text('Enter the code'), findsOneWidget);
+    await tap(tester, 'Continue');
+    expect(find.text('Your library is empty'), findsOneWidget);
+  });
+
   testWidgets('works with the keyboard alone', (tester) async {
     server.addUser(email, password);
     final session = await pumpApp(tester);
@@ -152,7 +216,7 @@ void main() {
     await fill(tester, password);
     await tester.tap(find.text('Sign in'));
     await tester.pump();
-    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    expect(tester.widget<ButtonStyleButton>(find.bySubtype<FilledButton>()).onPressed, isNull);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     gate.complete();
     await tester.pumpAndSettle();
@@ -205,7 +269,7 @@ void main() {
 
     await tap(tester, 'Sign out');
     await tap(tester, 'Sign out');
-    expect(find.text('Sign in to holloww'), findsOneWidget);
+    expect(find.byType(WelcomeLayout), findsOneWidget);
   });
 
   testWidgets('deleting the account needs the password', (tester) async {
@@ -216,17 +280,39 @@ void main() {
     await openSettings(tester);
     await tap(tester, 'Delete account');
     await tester.enterText(field('Password'), 'wrong');
-    await tester.tap(find.byType(FilledButton));
-    await tester.pumpAndSettle();
+    await tap(tester, 'Delete account');
     expect(find.text('The password is wrong.'), findsOneWidget);
     expect(server.hasUser(email), isTrue);
 
     await tester.enterText(field('Password'), password);
-    await tester.tap(find.byType(FilledButton));
-    await tester.pumpAndSettle();
+    await tap(tester, 'Delete account');
     expect(find.byType(SheetPanel), findsNothing);
-    expect(find.text('Sign in to holloww'), findsOneWidget);
+    expect(find.byType(WelcomeLayout), findsOneWidget);
     expect(server.hasUser(email), isFalse);
+  });
+
+  testWidgets('the privacy page opens in the browser, or shows its address', (tester) async {
+    server.addUser(email, password);
+    final session = await pumpApp(tester);
+    await session.signIn(email, password);
+    await tester.pumpAndSettle();
+    await openSettings(tester);
+
+    var opens = true;
+    final opened = <Object?>[];
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      opened.add((call.arguments as Map<Object?, Object?>)['url']);
+      return opens;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    await tap(tester, 'Privacy, terms and contact');
+    expect(opened, ['https://holloww-api.lxuu.dev/privacy']);
+    expect(find.byType(SnackBar), findsNothing);
+
+    opens = false;
+    await tap(tester, 'Privacy, terms and contact');
+    expect(find.textContaining('Go to https://holloww-api.lxuu.dev/privacy'), findsOneWidget);
   });
 
   testWidgets('a missing keyring is explained and can be retried', (tester) async {

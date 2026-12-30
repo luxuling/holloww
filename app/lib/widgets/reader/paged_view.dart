@@ -14,6 +14,7 @@ class PagedView extends ReaderView {
     required super.onSeen,
     required super.onToggleControls,
     required super.end,
+    required super.placeholder,
     required this.rightToLeft,
     super.key,
   });
@@ -142,6 +143,7 @@ class _PagedViewState extends ReaderViewState<PagedView> {
               // Twice the screen keeps a zoomed page sharp. Smaller images stay at their own size.
               width: MediaQuery.sizeOf(context).width * 2,
               fit: BoxFit.contain,
+              placeholder: widget.placeholder,
             ),
           ),
         );

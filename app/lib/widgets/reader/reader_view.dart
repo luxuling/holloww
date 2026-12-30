@@ -17,6 +17,7 @@ abstract class ReaderView extends StatefulWidget {
     required this.onSeen,
     required this.onToggleControls,
     required this.end,
+    required this.placeholder,
     super.key,
   });
 
@@ -30,6 +31,8 @@ abstract class ReaderView extends StatefulWidget {
   final VoidCallback onToggleControls;
   // Shown after the last page while nothing follows it.
   final Widget end;
+  // Shown in place of a page that is still loading.
+  final Widget placeholder;
 }
 
 abstract class ReaderViewState<T extends ReaderView> extends State<T> {

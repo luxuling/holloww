@@ -17,6 +17,7 @@ class StripView extends ReaderView {
     required super.onSeen,
     required super.onToggleControls,
     required super.end,
+    required super.placeholder,
     super.key,
   });
 
@@ -201,6 +202,7 @@ class _StripViewState extends ReaderViewState<StripView> {
             number: page + 1,
             width: min(_view.width, _maxPageWidth),
             fit: BoxFit.fill,
+            placeholder: widget.placeholder,
             onAspectRatio: (ratio) => _setRatio(page, ratio),
           ),
         ),

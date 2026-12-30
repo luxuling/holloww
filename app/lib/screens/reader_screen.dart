@@ -9,18 +9,25 @@ import '../models/reader_mode.dart';
 import '../services/content_service.dart';
 import '../services/library_service.dart';
 import '../services/page_images.dart';
-import '../theme/app_icons.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_text.dart';
 import '../theme/app_theme.dart';
 import '../utils/loaders.dart';
-import '../widgets/app_icon.dart';
 import '../widgets/load_error.dart';
+import '../widgets/message_view.dart';
+import '../widgets/pattern_art.dart';
+import '../widgets/reader/loading_chapter.dart';
+import '../widgets/reader/page_placeholder.dart';
 import '../widgets/reader/paged_view.dart';
+import '../widgets/reader/reader_bars.dart';
 import '../widgets/reader/reader_view.dart';
 import '../widgets/reader/strip_view.dart';
 
 const _preloadedPages = 3;
 // How close to the end the next chapter starts loading.
 const _pagesAhead = 4;
+// Less height than this has no space for art beside a message.
+const _artHeight = 520.0;
 
 typedef _FirstChapter = ({List<String> urls, int startPage, ReaderMode mode});
 
@@ -250,6 +257,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
       _mode = mode;
       _view = GlobalKey();
     });
+    // The menu had it, and keys would do nothing until the next tap.
+    _focus.requestFocus();
     await widget.library.setReaderMode(widget.manga, mode);
   }
 
@@ -343,11 +352,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   Widget _buildLoading() => switch (_first.error) {
     final error? => LoadError(error: error, onRetry: _first.load),
-    null => const Center(child: CircularProgressIndicator()),
+    null => LoadingChapter(name: _chapter.name),
   };
 
   Widget _buildView() {
-    final end = _ReaderEnd(isNewest: _opened.last.index == 0, next: _next);
+    final last = _opened.last.index;
+    final end = _ReaderEnd(nextName: last == 0 ? null : widget.chapters[last - 1].name, next: _next);
+    final placeholder = PagePlaceholder(coverUrl: widget.manga.coverUrl);
 
     return _mode == ReaderMode.strip
         ? StripView(
@@ -359,6 +370,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
             onSeen: _onSeen,
             onToggleControls: _toggleControls,
             end: end,
+            placeholder: placeholder,
           )
         : PagedView(
             key: _view,
@@ -369,6 +381,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
             onSeen: _onSeen,
             onToggleControls: _toggleControls,
             end: end,
+            placeholder: placeholder,
             rightToLeft: _mode == ReaderMode.rightToLeft,
           );
   }
@@ -377,111 +390,25 @@ class _ReaderScreenState extends State<ReaderScreen> {
     top: 0,
     left: 0,
     right: 0,
-    child: AppBar(
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(_chapter.name, style: _theme.textTheme.titleMedium),
-          Text(widget.manga.title, overflow: TextOverflow.ellipsis, style: _theme.textTheme.bodySmall),
-        ],
-      ),
-      actions: [
-        PopupMenuButton<ReaderMode>(
-          tooltip: 'Reading mode',
-          icon: const AppIcon(AppIcons.swapVertical),
-          initialValue: _mode,
-          onSelected: _setMode,
-          itemBuilder: (_) => [
-            for (final mode in ReaderMode.values)
-              CheckedPopupMenuItem(value: mode, checked: mode == _mode, child: Text(mode.label)),
-          ],
-        ),
-      ],
-    ),
+    child: ReaderTopBar(chapter: _chapter.name, title: widget.manga.title, mode: _mode, onMode: _setMode),
   );
 
   Widget _buildBottomBar(int pageCount) => Positioned(
     left: 0,
     right: 0,
     bottom: 0,
-    child: Material(
-      color: _theme.colorScheme.surfaceContainer,
-      child: SafeArea(
-        top: false,
-        child: Row(
-          children: [
-            IconButton(
-              tooltip: 'Previous chapter',
-              onPressed: _hasPrevious ? () => _openChapter(_index + 1) : null,
-              icon: const AppIcon(AppIcons.previous),
-            ),
-            Expanded(
-              child: _PageSlider(
-                page: _pageInChapter,
-                pageCount: pageCount,
-                rightToLeft: _mode == ReaderMode.rightToLeft,
-                onChanged: (page) {
-                  _showPageInChapter(page);
-                  _focus.requestFocus();
-                },
-              ),
-            ),
-            Text('${_pageInChapter + 1} / $pageCount'),
-            IconButton(
-              tooltip: 'Next chapter',
-              onPressed: _hasNext ? () => _openChapter(_index - 1) : null,
-              icon: const AppIcon(AppIcons.next),
-            ),
-          ],
-        ),
-      ),
+    child: ReaderBottomBar(
+      page: _pageInChapter,
+      pageCount: pageCount,
+      rightToLeft: _mode == ReaderMode.rightToLeft,
+      onPrevious: _hasPrevious ? () => _openChapter(_index + 1) : null,
+      onNext: _hasNext ? () => _openChapter(_index - 1) : null,
+      onPage: (page) {
+        _showPageInChapter(page);
+        _focus.requestFocus();
+      },
     ),
   );
-}
-
-class _PageSlider extends StatefulWidget {
-  const _PageSlider({
-    required this.page,
-    required this.pageCount,
-    required this.rightToLeft,
-    required this.onChanged,
-  });
-
-  final int page;
-  final int pageCount;
-  final bool rightToLeft;
-  final ValueChanged<int> onChanged;
-
-  @override
-  State<_PageSlider> createState() => _PageSliderState();
-}
-
-class _PageSliderState extends State<_PageSlider> {
-  double? _dragged;
-
-  @override
-  Widget build(BuildContext context) {
-    final last = widget.pageCount - 1;
-    if (last == 0) return const SizedBox.shrink();
-
-    final value = _dragged ?? widget.page.toDouble();
-
-    return Directionality(
-      textDirection: widget.rightToLeft ? TextDirection.rtl : TextDirection.ltr,
-      child: Slider(
-        value: value,
-        max: last.toDouble(),
-        divisions: last,
-        label: '${value.round() + 1}',
-        semanticFormatterCallback: (value) => 'Page ${value.round() + 1}',
-        onChanged: (value) => setState(() => _dragged = value),
-        onChangeEnd: (value) {
-          setState(() => _dragged = null);
-          widget.onChanged(value.round());
-        },
-      ),
-    );
-  }
 }
 
 class _ChapterName extends StatelessWidget {
@@ -501,11 +428,14 @@ class _ChapterName extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         child: Center(
           child: Material(
-            color: Theme.of(context).colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(8),
+            color: AppColors.card,
+            borderRadius: BorderRadius.circular(28),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Semantics(liveRegion: visible, child: Text(name)),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              child: Semantics(
+                liveRegion: visible,
+                child: Text(name, style: AppText.row.copyWith(color: AppColors.white)),
+              ),
             ),
           ),
         ),
@@ -515,21 +445,34 @@ class _ChapterName extends StatelessWidget {
 }
 
 class _ReaderEnd extends StatelessWidget {
-  const _ReaderEnd({required this.isNewest, required this.next});
+  const _ReaderEnd({required this.nextName, required this.next});
 
-  final bool isNewest;
+  // Null after the newest chapter.
+  final String? nextName;
   final Loader<List<String>>? next;
 
   @override
   Widget build(BuildContext context) {
     final next = this.next;
-    if (isNewest) return Text("You're up to date", style: Theme.of(context).textTheme.titleMedium);
-    // Nothing is loading yet, and a spinner here would animate off screen.
-    if (next == null) return const SizedBox.shrink();
+    final nextName = this.nextName;
+    if (nextName != null && next == null) return const SizedBox.shrink();
 
-    return switch (next.error) {
-      final error? => LoadError(error: error, onRetry: next.load),
-      null => const CircularProgressIndicator(),
-    };
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final hasSpace = constraints.maxHeight >= _artHeight;
+        if (nextName == null) {
+          return MessageView(
+            pattern: hasSpace ? Pattern.squares : null,
+            title: "You're up to date",
+            message: 'This is the newest chapter.',
+          );
+        }
+
+        return switch (next!.error) {
+          final error? => LoadError(error: error, onRetry: next.load, showArt: hasSpace),
+          null => LoadingChapter(name: nextName),
+        };
+      },
+    );
   }
 }
