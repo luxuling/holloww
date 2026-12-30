@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/library_service.dart';
+import '../widgets/app_menu.dart';
+import '../widgets/app_sheet.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/message_view.dart';
+import '../widgets/pattern_art.dart';
 import '../widgets/stream_view.dart';
 import 'browse_screen.dart';
 
@@ -14,29 +17,20 @@ class HistoryScreen extends StatelessWidget {
   final OpenManga onContinue;
 
   Future<void> _remove(BuildContext context, MangaInfo manga) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Remove from history?'),
-        content: Text('${manga.title} leaves this list. Chapters you have read stay marked as read.'),
-        actions: [
-          TextButton(
-            autofocus: true,
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Remove')),
-        ],
-      ),
+    final confirmed = await showConfirm(
+      context,
+      title: 'Remove from history?',
+      message: '${manga.title} leaves this list. Chapters you have read stay marked as read.',
+      confirmLabel: 'Remove',
     );
-    if (confirmed == true) await library.removeFromHistory(manga);
+    if (confirmed) await library.removeFromHistory(manga);
   }
 
   @override
   Widget build(BuildContext context) => StreamView(
     watch: library.watchHistory,
     empty: const MessageView(
-      icon: Icons.history,
+      pattern: Pattern.squares,
       title: 'Nothing read yet',
       message: 'Chapters you open will appear here.',
     ),
@@ -121,13 +115,9 @@ class _HistoryTile extends StatelessWidget {
           time,
         ].join(', '),
       ),
-      trailing: PopupMenuButton<VoidCallback>(
+      trailing: MoreMenu(
         tooltip: 'Options for ${item.manga.title}',
-        onSelected: (action) => action(),
-        itemBuilder: (_) => [
-          PopupMenuItem(value: onOpen, child: const Text('Show all chapters')),
-          PopupMenuItem(value: onRemove, child: const Text('Remove from history')),
-        ],
+        entries: [('Show all chapters', onOpen), ('Remove from history', onRemove)],
       ),
     );
   }

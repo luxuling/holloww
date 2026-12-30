@@ -2,7 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/session_controller.dart';
 import '../services/sync_controller.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_icons.dart';
 import '../utils/error_message.dart';
+import '../widgets/app_icon.dart';
+import '../widgets/app_sheet.dart';
 import '../widgets/form_panel.dart';
 import '../widgets/password_field.dart';
 
@@ -22,11 +26,15 @@ class SettingsScreen extends StatelessWidget {
     if (!context.mounted) return;
 
     if (unsynced > 0) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => _SignOutDialog(unsynced: unsynced),
+      final confirmed = await showConfirm(
+        context,
+        title: 'Sign out before syncing?',
+        message:
+            '${unsynced == 1 ? '1 change has' : '$unsynced changes have'} not synced yet. '
+            'They stay on this device and sync when you sign in again.',
+        confirmLabel: 'Sign out',
       );
-      if (confirmed != true) return;
+      if (!confirmed) return;
     }
 
     try {
@@ -40,26 +48,26 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
     children: [
       ListTile(
-        leading: const Icon(Icons.person_outline),
+        leading: const AppIcon(AppIcons.user),
         title: Text(account.email),
         subtitle: const Text('Signed in'),
       ),
       _SyncTile(sync: account.sync),
       const ListTile(
-        leading: Icon(Icons.info_outline),
+        leading: AppIcon(AppIcons.shield),
         title: Text('Privacy, terms and contact'),
         subtitle: SelectableText('$policyAddress/privacy'),
       ),
       ListTile(
-        leading: const Icon(Icons.logout),
+        leading: const AppIcon(AppIcons.signOut),
         title: const Text('Sign out'),
         onTap: () => _signOut(context),
       ),
       ListTile(
-        leading: const Icon(Icons.delete_outline),
+        leading: const AppIcon(AppIcons.trash),
         title: const Text('Delete account'),
-        onTap: () => showDialog<void>(
-          context: context,
+        onTap: () => showAppSheet<void>(
+          context,
           builder: (context) => _DeleteAccountDialog(session: session, email: account.email),
         ),
       ),
@@ -85,35 +93,12 @@ class _SyncTile extends StatelessWidget {
       };
 
       return ListTile(
-        leading: Icon(sync.error == null ? Icons.sync : Icons.sync_problem),
+        leading: AppIcon(AppIcons.sync, color: sync.error == null ? null : AppColors.error),
         title: const Text('Library and history'),
         subtitle: Text(status),
         trailing: TextButton(onPressed: sync.isSyncing ? null : sync.syncNow, child: const Text('Sync now')),
       );
     },
-  );
-}
-
-class _SignOutDialog extends StatelessWidget {
-  const _SignOutDialog({required this.unsynced});
-
-  final int unsynced;
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Sign out before syncing?'),
-    content: Text(
-      '${unsynced == 1 ? '1 change has' : '$unsynced changes have'} not synced yet. '
-      'They stay on this device and sync when you sign in again.',
-    ),
-    actions: [
-      TextButton(
-        autofocus: true,
-        onPressed: () => Navigator.pop(context, false),
-        child: const Text('Cancel'),
-      ),
-      TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sign out')),
-    ],
   );
 }
 
@@ -139,32 +124,23 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
   Future<void> _delete() => widget.session.deleteAccount(_password.text);
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Delete your account?'),
-    scrollable: true,
-    content: SizedBox(
-      width: 400,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'This deletes ${widget.email} with its library and history on every device. It cannot be undone.',
-          ),
-          const SizedBox(height: 24),
-          FormPanel(
-            submitLabel: 'Delete account',
-            onSubmit: _delete,
-            fields: (submit) => [PasswordField(controller: _password, onSubmitted: submit, autofocus: true)],
-            actions: ({required enabled, required run}) => [
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: enabled ? () => Navigator.pop(context) : null,
-                child: const Text('Cancel'),
-              ),
-            ],
+  Widget build(BuildContext context) => SheetPanel(
+    title: 'Delete your account?',
+    message:
+        'This deletes ${widget.email} with its library and history on every device. It cannot be undone.',
+    children: [
+      FormPanel(
+        submitLabel: 'Delete account',
+        onSubmit: _delete,
+        fields: (submit) => [PasswordField(controller: _password, onSubmitted: submit, autofocus: true)],
+        actions: ({required enabled, required run}) => [
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: enabled ? () => Navigator.pop(context) : null,
+            child: const Text('Cancel'),
           ),
         ],
       ),
-    ),
+    ],
   );
 }

@@ -2,6 +2,9 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_icons.dart';
+import 'app_icon.dart';
+
 // The default cache keeps 200 files, so a larger library would lose its covers offline.
 final _covers = CacheManager(
   Config('covers', stalePeriod: const Duration(days: 60), maxNrOfCacheObjects: 2000),
@@ -18,11 +21,11 @@ class CoverImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final missing = Icon(Icons.image_not_supported_outlined, color: colors.onSurfaceVariant);
+    final missing = Center(child: AppIcon(AppIcons.openBook, size: 24, color: colors.onSurfaceVariant));
     final url = this.url;
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(width < 60 ? 14 : 18),
       child: Container(
         width: width,
         height: width / aspectRatio,

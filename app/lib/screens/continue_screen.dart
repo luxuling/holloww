@@ -7,6 +7,7 @@ import '../utils/loaders.dart';
 import '../utils/resume.dart';
 import '../widgets/load_error.dart';
 import '../widgets/message_view.dart';
+import '../widgets/pattern_art.dart';
 import 'reader_screen.dart';
 
 typedef _Resume = ({List<Chapter> chapters, int? index});
@@ -51,7 +52,7 @@ class _ContinueScreenState extends State<ContinueScreen> {
       (_Resume(), _) => Scaffold(
         appBar: AppBar(title: Text(widget.manga.title)),
         body: const MessageView(
-          icon: Icons.menu_book_outlined,
+          pattern: Pattern.squares,
           title: 'No chapters',
           message: 'The site no longer lists any chapters for this manga.',
         ),

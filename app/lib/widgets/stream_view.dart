@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'message_view.dart';
+import 'pattern_art.dart';
 
 class StreamView<T> extends StatefulWidget {
   const StreamView({required this.watch, required this.empty, required this.builder, super.key});
@@ -22,7 +23,7 @@ class _StreamViewState<T> extends State<StreamView<T>> {
     builder: (context, snapshot) {
       if (snapshot.hasError) {
         return MessageView(
-          icon: Icons.error_outline,
+          pattern: Pattern.star,
           title: "Couldn't read your saved data",
           message: '${snapshot.error}',
         );

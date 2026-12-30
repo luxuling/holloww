@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_icons.dart';
+import 'app_icon.dart';
+import 'labeled_field.dart';
+
 const minPasswordLength = 8;
 
 String? validateNewPassword(String? value) =>
@@ -34,26 +38,31 @@ class _PasswordFieldState extends State<PasswordField> {
   bool _visible = false;
 
   @override
-  Widget build(BuildContext context) => TextFormField(
-    controller: widget.controller,
-    obscureText: !_visible,
-    autofocus: widget.autofocus,
-    autocorrect: false,
-    enableSuggestions: false,
-    autofillHints: [widget.isNew ? AutofillHints.newPassword : AutofillHints.password],
-    textInputAction: TextInputAction.done,
-    onEditingComplete: keepFocus,
-    onFieldSubmitted: (_) => widget.onSubmitted(),
-    validator: widget.isNew ? validateNewPassword : validateCurrentPassword,
-    decoration: InputDecoration(
-      labelText: widget.label,
-      border: const OutlineInputBorder(),
-      suffixIcon: IconButton(
-        tooltip: _visible ? 'Hide password' : 'Show password',
-        isSelected: _visible,
-        icon: const Icon(Icons.visibility_outlined),
-        selectedIcon: const Icon(Icons.visibility_off_outlined),
-        onPressed: () => setState(() => _visible = !_visible),
+  Widget build(BuildContext context) => LabeledField(
+    label: widget.label,
+    child: TextFormField(
+      controller: widget.controller,
+      obscureText: !_visible,
+      autofocus: widget.autofocus,
+      autocorrect: false,
+      enableSuggestions: false,
+      autofillHints: [widget.isNew ? AutofillHints.newPassword : AutofillHints.password],
+      textInputAction: TextInputAction.done,
+      onEditingComplete: keepFocus,
+      onFieldSubmitted: (_) => widget.onSubmitted(),
+      validator: widget.isNew ? validateNewPassword : validateCurrentPassword,
+      decoration: InputDecoration(
+        hintText: widget.isNew ? 'Choose a password' : 'Your password',
+        suffixIcon: Padding(
+          padding: const EdgeInsets.only(right: 4),
+          child: IconButton(
+            tooltip: _visible ? 'Hide password' : 'Show password',
+            isSelected: _visible,
+            icon: const AppIcon(AppIcons.eye, size: 22),
+            selectedIcon: const AppIcon(AppIcons.eyeOff, size: 22),
+            onPressed: () => setState(() => _visible = !_visible),
+          ),
+        ),
       ),
     ),
   );

@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_server.dart';
+import '../helpers/navigation.dart';
 
 MangaInfo manga(String title) => (sourceId: 'komiku', mangaKey: title, title: title, coverUrl: null);
 ChapterInfo chapter(int number) => (key: '$number', name: 'Chapter $number', number: number.toDouble());
@@ -196,7 +197,8 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await openApp(tester);
     expect(tester.takeException(), isNull);
-    await tapText(tester, 'History');
+    await tester.tap(navigationIcon('History'));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 }

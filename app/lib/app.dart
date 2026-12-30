@@ -7,6 +7,7 @@ import 'services/update_service.dart';
 import 'theme/app_theme.dart';
 import 'utils/error_message.dart';
 import 'widgets/message_view.dart';
+import 'widgets/pattern_art.dart';
 
 class HollowwApp extends StatelessWidget {
   const HollowwApp({required this.session, this.updates, super.key});
@@ -21,13 +22,13 @@ class HollowwApp extends StatelessWidget {
       // Another account starts with fresh routes, so no page or dialog of the previous one stays open.
       key: ValueKey(state is SignedIn ? state.userId : null),
       title: 'holloww',
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
+      theme: buildTheme(),
+      builder: (context, child) => AnnotatedRegion(value: systemBars, child: child!),
       home: switch (state) {
         SessionLoading() => const Scaffold(body: Center(child: CircularProgressIndicator())),
         SessionUnavailable(:final error) => Scaffold(
           body: MessageView(
-            icon: Icons.lock_outline,
+            pattern: Pattern.star,
             title: "Can't sign you in",
             message: describeError(error),
             action: FilledButton(onPressed: session.restore, child: const Text('Try again')),

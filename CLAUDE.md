@@ -77,6 +77,9 @@ Flutter app (SQLite, offline-first) -> Cloudflare Tunnel -> Bun API -> Neon     
 - A library row created only because a chapter was read gets `updated_at` 0, so it can never remove the manga from another device's library.
 - After changing `lib/database/`, raise `schemaVersion`, add an `onUpgrade` step and test it. Devices already hold older databases.
 - `SessionController` owns the signed-in state and opens one database file per user ID. The token lives only in secure storage: `flutter_secure_storage` on Android and our own `linux/runner/secret_store.cc` on Linux, because that plugin crashes the app when no keyring is available.
+- The app is always dark. Colors, text styles and icons come from `lib/theme/`, named like the variables and styles in the FigCraft design; screens use the shared widgets in `lib/widgets/`, not raw Material ones or Material icons.
+- Icons are Iconsax paths inside `app_icons.dart`. Their license allows them as part of code, not as separate SVG or font files, and this repository is public. The font is Figtree, whose license ships in the app.
+- Open menus with `AppMenu`, and sheets and dialogs with `showAppSheet` or `showConfirm`. A plain `MenuAnchor` lets Android's back gesture leave the screen instead of closing the menu.
 - `UpdateService` asks GitHub for the latest release once per app start and only in builds with `--dart-define=APP_VERSION=...`, which the release workflow sets. It has its own `http.Client`, because `ApiClient` sends the session token.
 - Never run containers on this PC. Development and deployment containers use rootless Podman on the shared homelab host (`ssh albedo`).
 - GitHub Actions tests pull requests and `main`. A `v*` tag builds the server image, a signed APK and a Linux package, and creates a **draft** release with them. Publishing that draft makes Woodpecker on albedo run `deploy/release.sh`, which restores the previous version if anything fails.

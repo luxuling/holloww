@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_server.dart';
+import '../helpers/navigation.dart';
 
 http.Response respond(Object body, [int status = 200]) =>
     http.Response.bytes(utf8.encode(jsonEncode(body)), status);
@@ -221,7 +222,10 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await openBrowse(tester);
+    await tester.pumpWidget(HollowwApp(session: session));
+    await tester.pumpAndSettle();
+    await tester.tap(navigationIcon('Browse'));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 }

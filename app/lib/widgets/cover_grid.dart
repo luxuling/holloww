@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_text.dart';
 import 'cover_image.dart';
 
 const _maxCellWidth = 160.0;
 const _spacing = 12.0;
+const _edge = 16.0;
 const _titleLines = 2;
 
 typedef CoverCell = ({String title, String? coverUrl, Widget? badge, VoidCallback onTap});
@@ -17,19 +19,19 @@ class CoverGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final columns = ((width - _spacing) / (_maxCellWidth + _spacing)).ceil().clamp(2, 20);
-    final cellWidth = (width - _spacing * (columns + 1)) / columns;
-    final style = Theme.of(context).textTheme.bodyMedium!;
+    final columns = ((width - _edge * 2 + _spacing) / (_maxCellWidth + _spacing)).ceil().clamp(2, 20);
+    final cellWidth = (width - _edge * 2 - _spacing * (columns - 1)) / columns;
+    final style = AppText.tile;
     final titleHeight = MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height! * _titleLines;
 
     return SliverPadding(
-      padding: const EdgeInsets.all(_spacing),
+      padding: const EdgeInsets.symmetric(horizontal: _edge, vertical: _spacing),
       sliver: SliverGrid.builder(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: columns,
           crossAxisSpacing: _spacing,
           mainAxisSpacing: _spacing,
-          mainAxisExtent: cellWidth / CoverImage.aspectRatio + titleHeight + 8,
+          mainAxisExtent: cellWidth / CoverImage.aspectRatio + titleHeight + 10,
         ),
         itemCount: itemCount,
         itemBuilder: (context, index) => _Cell(cell: itemBuilder(index), width: cellWidth, style: style),
@@ -48,7 +50,7 @@ class _Cell extends StatelessWidget {
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: cell.onTap,
-    borderRadius: BorderRadius.circular(8),
+    borderRadius: BorderRadius.circular(18),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -58,7 +60,7 @@ class _Cell extends StatelessWidget {
             if (cell.badge case final badge?) Positioned(top: 4, right: 4, child: badge),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Flexible(
           child: Text(cell.title, maxLines: _titleLines, overflow: TextOverflow.ellipsis, style: style),
         ),

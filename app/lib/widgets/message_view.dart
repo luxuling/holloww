@@ -1,39 +1,48 @@
 import 'package:material_ui/material_ui.dart';
 
-class MessageView extends StatelessWidget {
-  const MessageView({required this.icon, required this.title, required this.message, this.action, super.key});
+import '../theme/app_colors.dart';
+import '../theme/app_text.dart';
+import 'pattern_art.dart';
 
-  final IconData icon;
+class MessageView extends StatelessWidget {
+  const MessageView({required this.title, required this.message, this.pattern, this.action, super.key});
+
+  final Pattern? pattern;
   final String title;
   final String message;
   final Widget? action;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 40, color: theme.colorScheme.onSurfaceVariant),
-              const SizedBox(height: 16),
-              Text(title, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
-              const SizedBox(height: 8),
-              Text(
-                message,
-                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                textAlign: TextAlign.center,
-              ),
-              if (action case final action?) ...[const SizedBox(height: 24), action],
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24) + EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (pattern case final pattern?) ...[
+              PatternArt(pattern, width: 200, opacity: 0.5),
+              const SizedBox(height: 40),
             ],
-          ),
+            Text(
+              title,
+              style: AppText.title.copyWith(color: AppColors.white),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              style: AppText.body.copyWith(color: AppColors.textSoft),
+              textAlign: TextAlign.center,
+            ),
+            if (action case final action?) ...[
+              const SizedBox(height: 24),
+              ConstrainedBox(constraints: const BoxConstraints(minWidth: 184), child: action),
+            ],
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }

@@ -116,7 +116,7 @@ class _PageError extends StatelessWidget {
         children: [
           Text("Page $number didn't load", style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 16),
-          FilledButton.tonal(onPressed: onRetry, child: const Text('Try again')),
+          FilledButton(onPressed: onRetry, child: const Text('Try again')),
         ],
       ),
     ),
