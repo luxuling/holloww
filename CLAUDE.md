@@ -53,6 +53,7 @@ The app talks to `http://localhost:8787` unless built with `--dart-define=API_UR
 Flutter app (SQLite, offline-first) -> Cloudflare Tunnel -> Bun API -> Neon          accounts, library, progress
              |                                                      -> source sites  search, details, chapters, page lists
              +-> source sites                                            images only
+             +-> GitHub                                                  latest release version
 ```
 
 - Sources are our own TypeScript adapters inside the Bun server: Komiku, Kiryuu and Shinigami. Mihon/Keiyoushi extensions are not supported.
@@ -76,6 +77,7 @@ Flutter app (SQLite, offline-first) -> Cloudflare Tunnel -> Bun API -> Neon     
 - A library row created only because a chapter was read gets `updated_at` 0, so it can never remove the manga from another device's library.
 - After changing `lib/database/`, raise `schemaVersion`, add an `onUpgrade` step and test it. Devices already hold older databases.
 - `SessionController` owns the signed-in state and opens one database file per user ID. The token lives only in secure storage: `flutter_secure_storage` on Android and our own `linux/runner/secret_store.cc` on Linux, because that plugin crashes the app when no keyring is available.
+- `UpdateService` asks GitHub for the latest release once per app start and only in builds with `--dart-define=APP_VERSION=...`, which the release workflow sets. It has its own `http.Client`, because `ApiClient` sends the session token.
 - Never run containers on this PC. Development and deployment containers use rootless Podman on the shared homelab host (`ssh albedo`).
 - GitHub Actions tests pull requests and `main`. A `v*` tag builds the server image, a signed APK and a Linux package, and creates a **draft** release with them. Publishing that draft makes Woodpecker on albedo run `deploy/release.sh`, which restores the previous version if anything fails.
 - Woodpecker's agent controls every container on albedo, so pull requests must stay turned off for this repository there. Tests belong in GitHub Actions.

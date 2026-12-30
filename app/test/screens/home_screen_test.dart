@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holloww/app.dart';
 import 'package:holloww/services/session_controller.dart';
+import 'package:holloww/services/update_service.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_server.dart';
@@ -17,11 +22,11 @@ void main() {
     await session.signIn('ana@example.com', 'password');
   });
 
-  Future<void> pumpApp(WidgetTester tester, Size size) async {
+  Future<void> pumpApp(WidgetTester tester, Size size, {UpdateService? updates}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(HollowwApp(session: session));
+    await tester.pumpWidget(HollowwApp(session: session, updates: updates));
     await tester.pumpAndSettle();
   }
 
@@ -49,6 +54,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(title('History'), findsOneWidget);
+  });
+
+  testWidgets('a newer release shows a notice that can be dismissed', (tester) async {
+    final updates = UpdateService(
+      MockClient((_) async => http.Response('{"tag_name":"v0.3.0"}', 200)),
+      '0.2.1',
+    );
+
+    for (final size in [const Size(360, 800), const Size(1280, 720)]) {
+      await pumpApp(tester, size, updates: updates);
+      expect(find.text('holloww 0.3.0 is available'), findsOneWidget);
+      expect(find.text('View release'), findsOneWidget);
+    }
+
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    expect(find.text('holloww 0.3.0 is available'), findsNothing);
+    expect(find.text('Your library is empty'), findsOneWidget);
+  });
+
+  testWidgets('an update check that never answers does not hold up the library', (tester) async {
+    final updates = UpdateService(MockClient((_) => Completer<http.Response>().future), '0.2.1');
+    await pumpApp(tester, const Size(360, 800), updates: updates);
+
+    expect(find.text('Your library is empty'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 11));
+    expect(find.text('View release'), findsNothing);
   });
 
   testWidgets('follows the system theme', (tester) async {

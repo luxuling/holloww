@@ -3,14 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'services/session_controller.dart';
+import 'services/update_service.dart';
 import 'theme/app_theme.dart';
 import 'utils/error_message.dart';
 import 'widgets/message_view.dart';
 
 class HollowwApp extends StatelessWidget {
-  const HollowwApp({required this.session, super.key});
+  const HollowwApp({required this.session, this.updates, super.key});
 
   final SessionController session;
+  final UpdateService? updates;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -32,7 +34,7 @@ class HollowwApp extends StatelessWidget {
           ),
         ),
         SignedOut(:final expiredEmail) => AuthScreen(session: session, expiredEmail: expiredEmail),
-        SignedIn() => HomeScreen(session: session, account: state),
+        SignedIn() => HomeScreen(session: session, account: state, updates: updates),
       },
     ),
   );
