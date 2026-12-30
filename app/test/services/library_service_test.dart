@@ -236,5 +236,26 @@ void main() {
       await library.saveProgress(manga, chapter, page: 0, read: false);
       expect((await library.watchLibrary().first).single.lastReadAt, now.millisecondsSinceEpoch);
     });
+
+    test('the library knows the chapter read last, not the highest one', () async {
+      await library.addToLibrary(manga);
+      expect((await library.watchLibrary().first).single.lastChapter, isNull);
+      await library.markChapters(manga, [(key: '5', name: 'Chapter 5', number: 5)], read: true);
+      expect((await library.watchLibrary().first).single.lastChapter, isNull);
+
+      await library.saveProgress(manga, chapter, page: 0, read: true);
+      now = now.add(const Duration(minutes: 1));
+      await library.saveProgress(manga, (key: '2', name: 'Chapter 2', number: 2), page: 0, read: false);
+      expect((await library.watchLibrary().first).single.lastChapter, 2);
+    });
+
+    test('a favorite joins the library', () async {
+      await library.saveProgress(manga, chapter, page: 0, read: false);
+      await library.addFavorite(manga);
+
+      final item = (await library.watchLibrary().first).single;
+      expect(item.entry.favorite, isTrue);
+      expect(item.entry.dirty, isTrue);
+    });
   });
 }

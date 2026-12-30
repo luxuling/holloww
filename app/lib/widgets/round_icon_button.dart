@@ -10,6 +10,8 @@ class RoundIconButton extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.color = AppColors.card,
+    this.size = 48,
+    this.isSelected,
     super.key,
   });
 
@@ -17,12 +19,18 @@ class RoundIconButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onPressed;
   final Color color;
+  final double size;
+  final bool? isSelected;
 
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: tooltip,
     onPressed: onPressed,
-    style: IconButton.styleFrom(backgroundColor: color, fixedSize: const Size.square(48)),
-    icon: AppIcon(icon),
+    style: IconButton.styleFrom(
+      backgroundColor: color,
+      fixedSize: Size.square(size),
+      minimumSize: Size.square(size),
+    ),
+    icon: Semantics(selected: isSelected, child: AppIcon(icon, size: 24)),
   );
 }

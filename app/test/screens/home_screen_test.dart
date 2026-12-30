@@ -6,6 +6,7 @@ import 'package:holloww/services/session_controller.dart';
 import 'package:holloww/services/update_service.dart';
 import 'package:holloww/theme/app_colors.dart';
 import 'package:holloww/theme/app_text.dart';
+import 'package:holloww/widgets/app_logo.dart';
 import 'package:holloww/widgets/app_navigation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -46,7 +47,7 @@ void main() {
     for (final label in ['History', 'Browse', 'Settings', 'Library']) {
       await tester.tap(find.descendant(of: find.byType(FloatingNavigation), matching: navigationIcon(label)));
       await tester.pumpAndSettle();
-      expect(title(label), findsOneWidget);
+      expect(label == 'Library' ? find.byType(AppLogo) : title(label), findsOneWidget);
     }
   });
 

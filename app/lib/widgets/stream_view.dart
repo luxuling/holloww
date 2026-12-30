@@ -4,10 +4,10 @@ import 'message_view.dart';
 import 'pattern_art.dart';
 
 class StreamView<T> extends StatefulWidget {
-  const StreamView({required this.watch, required this.empty, required this.builder, super.key});
+  const StreamView({required this.watch, required this.builder, this.empty, super.key});
 
   final Stream<List<T>> Function() watch;
-  final MessageView empty;
+  final Widget? empty;
   final Widget Function(BuildContext context, List<T> items) builder;
 
   @override
@@ -32,7 +32,8 @@ class _StreamViewState<T> extends State<StreamView<T>> {
       final items = snapshot.data;
       if (items == null) return const Center(child: CircularProgressIndicator());
 
-      return items.isEmpty ? widget.empty : widget.builder(context, items);
+      final empty = widget.empty;
+      return items.isEmpty && empty != null ? empty : widget.builder(context, items);
     },
   );
 }

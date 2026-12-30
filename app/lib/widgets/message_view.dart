@@ -22,7 +22,7 @@ class MessageView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (pattern case final pattern?) ...[
-              PatternArt(pattern, width: 200, opacity: 0.5),
+              PatternArt(pattern, width: pattern == Pattern.star ? 217 : 195, opacity: 0.5),
               const SizedBox(height: 40),
             ],
             Text(

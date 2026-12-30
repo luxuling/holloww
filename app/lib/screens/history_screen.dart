@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/library_service.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_text.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/cover_image.dart';
-import '../widgets/message_view.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/pattern_art.dart';
+import '../widgets/section_page.dart';
 import '../widgets/stream_view.dart';
 import 'browse_screen.dart';
 
@@ -29,32 +32,88 @@ class HistoryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => StreamView(
     watch: library.watchHistory,
-    empty: const MessageView(
-      pattern: Pattern.squares,
-      title: 'Nothing read yet',
-      message: 'Chapters you open will appear here.',
-    ),
-    builder: (context, items) => ListView.builder(
-      itemCount: items.length,
-      itemBuilder: (context, index) {
-        final day = _dayOf(items[index]);
-        final startsDay = index == 0 || _dayOf(items[index - 1]) != day;
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (startsDay) _DayTitle(day: day),
-            _HistoryTile(
-              item: items[index],
-              onContinue: () => onContinue(items[index].manga),
-              onOpen: () => onOpen(items[index].manga),
-              onRemove: () => _remove(context, items[index].manga),
+    empty: SectionPage(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SectionTitle('History'),
+          if (!isWideLayout(context)) const SizedBox(height: 40),
+          const Expanded(
+            child: EmptyState(
+              pattern: Pattern.squares,
+              artWidth: 313,
+              artHeight: 350,
+              opacity: 0.5,
+              title: 'Nothing read yet',
+              message: 'Chapters you open will appear here.',
             ),
-          ],
-        );
-      },
+          ),
+        ],
+      ),
+    ),
+    builder: (context, items) => SectionPage(
+      background: const HeaderPattern(Pattern.grid, width: 313, top: -180, right: -84, opacity: 0.34),
+      child: _buildList(context, _groupRows(items, columns: isWideLayout(context) ? 2 : 1)),
     ),
   );
+
+  Widget _buildList(BuildContext context, List<_Row> rows) => ListView.builder(
+    itemCount: rows.length + 1,
+    itemBuilder: (context, index) {
+      if (index == 0) return const SectionTitle('History');
+
+      final row = rows[index - 1];
+      final gap = isWideLayout(context) ? 16.0 : 8.0;
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (row.startsDay) _DayTitle(day: _dayOf(row.items.first), isFirst: index == 1),
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, gap),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: gap,
+              children: [
+                for (var column = 0; column < row.columns; column++)
+                  Expanded(
+                    child: column < row.items.length
+                        ? _buildCard(context, row.items[column])
+                        : const SizedBox.shrink(),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+    },
+  );
+
+  Widget _buildCard(BuildContext context, HistoryItem item) => _HistoryCard(
+    item: item,
+    onContinue: () => onContinue(item.manga),
+    onOpen: () => onOpen(item.manga),
+    onRemove: () => _remove(context, item.manga),
+  );
+}
+
+typedef _Row = ({List<HistoryItem> items, int columns, bool startsDay});
+
+List<_Row> _groupRows(List<HistoryItem> items, {required int columns}) {
+  final rows = <_Row>[];
+
+  for (final item in items) {
+    final last = rows.lastOrNull;
+    final isSameDay = last != null && _dayOf(last.items.first) == _dayOf(item);
+
+    if (isSameDay && last.items.length < columns) {
+      last.items.add(item);
+    } else {
+      rows.add((items: [item], columns: columns, startsDay: !isSameDay));
+    }
+  }
+
+  return rows;
 }
 
 DateTime _timeOf(HistoryItem item) => DateTime.fromMillisecondsSinceEpoch(item.progress.lastReadAt!);
@@ -62,9 +121,10 @@ DateTime _timeOf(HistoryItem item) => DateTime.fromMillisecondsSinceEpoch(item.p
 DateTime _dayOf(HistoryItem item) => DateUtils.dateOnly(_timeOf(item));
 
 class _DayTitle extends StatelessWidget {
-  const _DayTitle({required this.day});
+  const _DayTitle({required this.day, required this.isFirst});
 
   final DateTime day;
+  final bool isFirst;
 
   @override
   Widget build(BuildContext context) {
@@ -76,14 +136,17 @@ class _DayTitle extends StatelessWidget {
     };
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Semantics(header: true, child: Text(label, style: Theme.of(context).textTheme.titleSmall)),
+      padding: EdgeInsets.fromLTRB(24, isFirst ? (isWideLayout(context) ? 4 : 18) : 24, 24, 12),
+      child: Semantics(
+        header: true,
+        child: Text(label, style: AppText.tab.copyWith(color: AppColors.text)),
+      ),
     );
   }
 }
 
-class _HistoryTile extends StatelessWidget {
-  const _HistoryTile({
+class _HistoryCard extends StatelessWidget {
+  const _HistoryCard({
     required this.item,
     required this.onContinue,
     required this.onOpen,
@@ -103,21 +166,48 @@ class _HistoryTile extends StatelessWidget {
       alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
     );
 
-    return ListTile(
-      onTap: onContinue,
-      minTileHeight: 80,
-      leading: CoverImage(url: item.manga.coverUrl, width: 44),
-      title: Text(item.manga.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        [
-          progress.chapterName,
-          if (progress.read) 'finished' else 'page ${progress.lastPage + 1}',
-          time,
-        ].join(', '),
-      ),
-      trailing: MoreMenu(
-        tooltip: 'Options for ${item.manga.title}',
-        entries: [('Show all chapters', onOpen), ('Remove from history', onRemove)],
+    return Material(
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(26),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onContinue,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 10, 6, 10),
+          child: Row(
+            children: [
+              CoverImage(url: item.manga.coverUrl, width: 60, height: 72),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.manga.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.row.copyWith(color: AppColors.text),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${progress.chapterName}, '
+                      '${progress.read ? 'finished' : 'page ${progress.lastPage + 1}'}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.body.copyWith(color: AppColors.textSoft),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(time, style: AppText.label.copyWith(color: AppColors.textSoft)),
+                  ],
+                ),
+              ),
+              MoreMenu(
+                tooltip: 'Options for ${item.manga.title}',
+                entries: [('Show all chapters', onOpen), ('Remove from history', onRemove)],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

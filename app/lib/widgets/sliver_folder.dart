@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
@@ -9,46 +11,53 @@ const _radius = 28.0;
 const _firstTabWidth = 198.0;
 const _secondTabWidth = 114.0;
 
-// A card with two tabs, shaped like a folder: the open tab is part of the card.
-class FolderTabs extends StatelessWidget {
-  const FolderTabs({
+// A card with two tabs, shaped like a folder: the open tab is part of the card. It reaches at least to the end of
+// the visible area.
+class SliverFolder extends StatelessWidget {
+  const SliverFolder({
     required this.labels,
     required this.selected,
     required this.onSelected,
-    required this.child,
+    required this.slivers,
     super.key,
   });
 
   final (String, String) labels;
   final int selected;
   final ValueChanged<int> onSelected;
-  final Widget child;
+  final List<Widget> slivers;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final width = constraints.maxWidth;
-      final isWide = width >= wideLayoutWidth;
-      final firstWidth = isWide ? _firstTabWidth : width * _firstTabWidth / 380;
-      final secondWidth = isWide ? _secondTabWidth : width - firstWidth;
-
-      return CustomPaint(
-        painter: _FolderPainter(isFirst: selected == 0, tabStart: firstWidth, isWide: isWide),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                _buildTab(0, labels.$1, firstWidth, Alignment.centerLeft),
-                _buildTab(1, labels.$2, secondWidth, Alignment.center),
-              ],
+  Widget build(BuildContext context) => DecoratedSliver(
+    decoration: _FolderDecoration(isFirst: selected == 0),
+    sliver: SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(child: LayoutBuilder(builder: _buildTabs)),
+        ...slivers,
+        SliverLayoutBuilder(
+          builder: (context, constraints) => SliverToBoxAdapter(
+            child: SizedBox(
+              height: max(
+                16 + MediaQuery.paddingOf(context).bottom,
+                constraints.viewportMainAxisExtent - constraints.precedingScrollExtent,
+              ),
             ),
-            Expanded(child: child),
-          ],
+          ),
         ),
-      );
-    },
+      ],
+    ),
   );
+
+  Widget _buildTabs(BuildContext context, BoxConstraints constraints) {
+    final widths = _findTabWidths(constraints.maxWidth);
+
+    return Row(
+      children: [
+        _buildTab(0, labels.$1, widths.first, Alignment.centerLeft),
+        _buildTab(1, labels.$2, widths.second, Alignment.center),
+      ],
+    );
+  }
 
   Widget _buildTab(int index, String label, double width, Alignment alignment) => SizedBox(
     width: width,
@@ -69,15 +78,38 @@ class FolderTabs extends StatelessWidget {
   );
 }
 
-class _FolderPainter extends CustomPainter {
-  _FolderPainter({required this.isFirst, required this.tabStart, required this.isWide});
+({double first, double second}) _findTabWidths(double width) {
+  if (width >= wideLayoutWidth) return (first: _firstTabWidth, second: _secondTabWidth);
+
+  final first = width * _firstTabWidth / 380;
+  return (first: first, second: width - first);
+}
+
+class _FolderDecoration extends Decoration {
+  const _FolderDecoration({required this.isFirst});
 
   final bool isFirst;
-  final double tabStart;
-  final bool isWide;
 
   @override
-  void paint(Canvas canvas, Size size) {
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _FolderPainter(isFirst: isFirst);
+
+  @override
+  bool operator ==(Object other) => other is _FolderDecoration && other.isFirst == isFirst;
+
+  @override
+  int get hashCode => isFirst.hashCode;
+}
+
+class _FolderPainter extends BoxPainter {
+  _FolderPainter({required this.isFirst});
+
+  final bool isFirst;
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final size = configuration.size!;
+    final tabStart = _findTabWidths(size.width).first;
+    final isWide = size.width >= wideLayoutWidth;
     final path = Path();
     if (isFirst) {
       path
@@ -101,7 +133,7 @@ class _FolderPainter extends CustomPainter {
     }
     _bottom(path, size);
 
-    canvas.drawPath(path, Paint()..color = AppColors.card);
+    canvas.drawPath(path.shift(offset), Paint()..color = AppColors.card);
   }
 
   void _climb(Path path, double x) => path
@@ -131,8 +163,4 @@ class _FolderPainter extends CustomPainter {
     ..lineTo(_radius, size.height)
     ..cubicTo(12.5, size.height, 0, size.height - 12.5, 0, size.height - _radius)
     ..close();
-
-  @override
-  bool shouldRepaint(_FolderPainter old) =>
-      old.isFirst != isFirst || old.tabStart != tabStart || old.isWide != isWide;
 }

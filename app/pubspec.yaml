@@ -32,6 +32,7 @@ flutter:
   assets:
     - assets/fonts/OFL.txt
     - assets/patterns/
+    - assets/sources/
   fonts:
     - family: Figtree
       fonts:
