@@ -57,7 +57,7 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RELEASE_KEYSTORE"
           version="${GITHUB_REF_NAME#v}"
           IFS=. read -r major minor patch <<< "$version"
-          flutter build apk --release --target-platform android-arm64 --dart-define="API_URL=$API_URL" \
+          flutter build apk --release --target-platform android-arm64 --dart-define="API_URL=$API_URL" --dart-define="APP_VERSION=$version" \
             --build-name "$version" --build-number "$((major * 10000 + minor * 100 + patch))"
           rm "$RELEASE_KEYSTORE"
           mv build/app/outputs/flutter-apk/app-release.apk "holloww-$version-android-arm64.apk"
@@ -84,7 +84,7 @@ jobs:
       - name: Build
         run: |
           version="${GITHUB_REF_NAME#v}"
-          flutter build linux --release --dart-define="API_URL=$API_URL" --build-name "$version"
+          flutter build linux --release --dart-define="API_URL=$API_URL" --dart-define="APP_VERSION=$version" --build-name "$version"
           sh packaging/linux/package.sh "$version"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -110,5 +110,22 @@ jobs:
         run: |
           cd files
           sha256sum * > SHA256SUMS
+          version="${GITHUB_REF_NAME#v}"
+          cat > ../notes.md <<EOF
+          ## Install
+
+          **Android** 7 or newer, 64-bit ARM: download \`holloww-$version-android-arm64.apk\`, open it and allow your browser or file manager to install apps. It updates an installed holloww and keeps your data.
+
+          If Android says the package is invalid or the app was not installed, the download may be broken. Delete the file and download it again.
+
+          **Linux** x64: download \`holloww-$version-linux-x64.tar.gz\`, then run:
+
+          \`\`\`sh
+          tar -xzf holloww-$version-linux-x64.tar.gz
+          sh holloww-$version-linux-x64/install.sh
+          \`\`\`
+
+          To check the downloads, put \`SHA256SUMS\` in the same folder and run \`sha256sum --check --ignore-missing SHA256SUMS\`. Every file you downloaded must say \`OK\`.
+          EOF
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-            --title "$GITHUB_REF_NAME" --generate-notes ./*
+            --title "$GITHUB_REF_NAME" --notes-file ../notes.md --generate-notes ./*

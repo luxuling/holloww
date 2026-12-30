@@ -56,6 +56,14 @@ android {
     }
 }
 
+// The app is arm64 only, but a plugin ships its library for every device. With those files, Android would accept
+// the app on devices where it cannot start. Debug builds keep them for emulators.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll("lib/armeabi-v7a/**", "lib/x86/**", "lib/x86_64/**")
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

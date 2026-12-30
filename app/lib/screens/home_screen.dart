@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/library_service.dart';
 import '../services/session_controller.dart';
+import '../services/update_service.dart';
+import '../widgets/update_banner.dart';
 import 'browse_screen.dart';
 import 'continue_screen.dart';
 import 'history_screen.dart';
@@ -14,10 +16,11 @@ const _wideLayoutWidth = 600.0;
 typedef _Destination = ({String label, IconData icon, IconData selectedIcon, Widget screen});
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({required this.session, required this.account, super.key});
+  const HomeScreen({required this.session, required this.account, this.updates, super.key});
 
   final SessionController session;
   final SignedIn account;
+  final UpdateService? updates;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -59,6 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     widget.account.sync.start();
+    widget.updates?.check();
   }
 
   @override
@@ -89,12 +93,20 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.sizeOf(context).width >= _wideLayoutWidth;
-    final body = IndexedStack(
+    final updates = widget.updates;
+    final sections = IndexedStack(
       key: _bodyKey,
       index: _selected,
       children: [
         for (final (index, destination) in _destinations.indexed)
           _opened.contains(index) ? destination.screen : const SizedBox.shrink(),
+      ],
+    );
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (updates != null) UpdateBanner(updates: updates),
+        Expanded(child: sections),
       ],
     );
 

@@ -17,10 +17,16 @@ if ! "$tools/aapt2" dump badging "$apk" | grep --quiet "^package: name='dev.lxuu
   exit 1
 fi
 
+abis=$(unzip -Z1 "$apk" 'lib/*' | cut -d / -f 2 | sort --unique | paste --serial --delimiters ' ')
+if [[ "$abis" != arm64-v8a ]]; then
+  echo "$apk has libraries for '$abis', not only arm64-v8a" >&2
+  exit 1
+fi
+
 size=$(stat --format %s "$apk")
 if ((size > max_bytes)); then
   echo "$apk has $size bytes, more than $max_bytes" >&2
   exit 1
 fi
 
-echo "$apk: release key, $size bytes"
+echo "$apk: release key, arm64 only, $size bytes"

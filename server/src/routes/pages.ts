@@ -4,7 +4,7 @@ import { secureHeaders } from 'hono/secure-headers'
 
 type Content = ReturnType<typeof html>
 
-const UPDATED = '29 December 2026'
+const UPDATED = '30 December 2026'
 
 const page = (title: string, content: Content) => html`<!doctype html>
 <html lang="en">
@@ -58,6 +58,7 @@ const privacy = (contact: string) => html`
     <li>Cloudflare passes traffic between the app and our server, and sees your IP address.</li>
     <li>Resend delivers the emails with your sign-up and password codes.</li>
     <li>The manga sites send cover and page images straight to your device, so they see your IP address and which images you load. Searches and chapter lists go through our server, so the sites do not see who asked.</li>
+    <li>GitHub hosts the downloads. The app asks it for the latest version when it starts, so GitHub sees your IP address, but nothing about your account.</li>
   </ul>
 
   <h2>How long we keep it</h2>
