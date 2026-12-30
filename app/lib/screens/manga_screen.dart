@@ -4,8 +4,11 @@ import '../database/app_database.dart';
 import '../models/content.dart';
 import '../services/content_service.dart';
 import '../services/library_service.dart';
+import '../theme/app_icons.dart';
 import '../utils/loaders.dart';
 import '../utils/resume.dart';
+import '../widgets/app_icon.dart';
+import '../widgets/app_menu.dart';
 import '../widgets/category_dialogs.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/load_error.dart';
@@ -161,7 +164,7 @@ class _MangaScreenState extends State<MangaScreen> {
 
     return FilledButton.icon(
       onPressed: () => _read(chapters, index),
-      icon: const Icon(Icons.play_arrow),
+      icon: const AppIcon(AppIcons.play),
       label: Text(progress.isEmpty ? 'Start reading' : 'Continue ${chapters[index].name}'),
     );
   }
@@ -171,7 +174,7 @@ class _MangaScreenState extends State<MangaScreen> {
       return [
         OutlinedButton.icon(
           onPressed: isKnown ? () => widget.library.addToLibrary(_manga) : null,
-          icon: const Icon(Icons.bookmark_add_outlined),
+          icon: const AppIcon(AppIcons.bookmark),
           label: const Text('Add to library'),
         ),
       ];
@@ -180,20 +183,20 @@ class _MangaScreenState extends State<MangaScreen> {
     return [
       OutlinedButton.icon(
         onPressed: () => widget.library.removeFromLibrary(_manga),
-        icon: const Icon(Icons.bookmark_added),
+        icon: const AppIcon(AppIcons.bookmarkFilled),
         label: const Text('In library'),
       ),
       IconButton(
         tooltip: entry.favorite ? 'Remove from favorites' : 'Add to favorites',
         isSelected: entry.favorite,
         onPressed: () => widget.library.setFavorite(_manga, favorite: !entry.favorite),
-        icon: const Icon(Icons.star_border),
-        selectedIcon: const Icon(Icons.star),
+        icon: const AppIcon(AppIcons.star),
+        selectedIcon: const AppIcon(AppIcons.starFilled),
       ),
       IconButton(
         tooltip: 'Categories',
         onPressed: () => showCategoryPicker(context, library: widget.library, entry: entry),
-        icon: const Icon(Icons.label_outline),
+        icon: const AppIcon(AppIcons.more),
       ),
     ];
   }
@@ -209,7 +212,7 @@ class _MangaScreenState extends State<MangaScreen> {
                 padding: EdgeInsets.all(48),
                 child: Center(child: CircularProgressIndicator()),
               )
-            : LoadError(error: error, onRetry: _retry),
+            : LoadError(error: error, onRetry: _retry, showArt: false),
       );
     }
 
@@ -310,15 +313,11 @@ class _ChapterTile extends StatelessWidget {
       title: Text(chapter.name),
       subtitle: facts.isEmpty ? null : Text(facts.join(', ')),
       textColor: isRead ? colors.onSurfaceVariant : null,
-      trailing: PopupMenuButton<VoidCallback>(
+      trailing: MoreMenu(
         tooltip: 'Options for ${chapter.name}',
-        onSelected: (action) => action(),
-        itemBuilder: (context) => [
-          PopupMenuItem(
-            value: () => onMark(!isRead),
-            child: Text(isRead ? 'Mark as unread' : 'Mark as read'),
-          ),
-          PopupMenuItem(value: onMarkEarlier, child: const Text('Mark this and earlier as read')),
+        entries: [
+          (isRead ? 'Mark as unread' : 'Mark as read', () => onMark(!isRead)),
+          ('Mark this and earlier as read', onMarkEarlier),
         ],
       ),
     );

@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:holloww/widgets/app_sheet.dart';
+import 'package:holloww/widgets/labeled_field.dart';
 import 'package:holloww/app.dart';
 import 'package:holloww/services/api_client.dart';
 import 'package:holloww/services/session_controller.dart';
@@ -28,7 +30,8 @@ void main() {
     return session;
   }
 
-  Finder field(String label) => find.widgetWithText(TextFormField, label);
+  Finder field(String label) =>
+      find.descendant(of: find.widgetWithText(LabeledField, label), matching: find.byType(TextFormField));
 
   Future<void> tap(WidgetTester tester, String label) async {
     await tester.ensureVisible(find.text(label).last);
@@ -221,7 +224,7 @@ void main() {
     await tester.enterText(field('Password'), password);
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(SheetPanel), findsNothing);
     expect(find.text('Sign in to holloww'), findsOneWidget);
     expect(server.hasUser(email), isFalse);
   });

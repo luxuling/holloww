@@ -2,9 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/library_filter.dart';
 import '../services/library_service.dart';
+import '../theme/app_icons.dart';
+import '../widgets/app_icon.dart';
+import '../widgets/app_menu.dart';
 import '../widgets/category_dialogs.dart';
 import '../widgets/cover_grid.dart';
 import '../widgets/message_view.dart';
+import '../widgets/pattern_art.dart';
 import '../widgets/search_field.dart';
 import '../widgets/sort_menu.dart';
 import '../widgets/stream_view.dart';
@@ -35,7 +39,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   Widget build(BuildContext context) => StreamView(
     watch: widget.library.watchLibrary,
     empty: const MessageView(
-      icon: Icons.collections_bookmark_outlined,
+      pattern: Pattern.grid,
       title: 'Your library is empty',
       message: 'Find something to read in Browse and add it here.',
     ),
@@ -65,7 +69,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       Expanded(
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             spacing: 8,
             children: [
@@ -102,28 +106,24 @@ class _LibraryScreenState extends State<LibraryScreen> {
     ],
   );
 
-  Widget _buildCategoryMenu(String category) => PopupMenuButton<VoidCallback>(
+  Widget _buildCategoryMenu(String category) => MoreMenu(
     tooltip: 'Options for $category',
-    onSelected: (action) => action(),
-    itemBuilder: (_) => [
-      PopupMenuItem(
-        value: () => showRenameCategory(
+    entries: [
+      (
+        'Rename category',
+        () => showRenameCategory(
           context,
           library: widget.library,
           name: category,
           onRenamed: (name) => _show(category: name),
         ),
-        child: const Text('Rename category'),
       ),
-      PopupMenuItem(
-        value: () => showDeleteCategory(context, library: widget.library, name: category),
-        child: const Text('Delete category'),
-      ),
+      ('Delete category', () => showDeleteCategory(context, library: widget.library, name: category)),
     ],
   );
 
   Widget _buildNoMatches() => MessageView(
-    icon: Icons.search_off,
+    pattern: Pattern.squares,
     title: 'Nothing here',
     message: _query.isEmpty
         ? 'Open a manga and tap the star to make it a favorite.'
@@ -147,6 +147,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             );
           },
         ),
+        SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom)),
       ],
     ),
   );
@@ -163,7 +164,7 @@ class _FavoriteBadge extends StatelessWidget {
       decoration: BoxDecoration(color: colors.surface, shape: BoxShape.circle),
       child: Padding(
         padding: const EdgeInsets.all(4),
-        child: Icon(Icons.star, size: 16, color: colors.primary, semanticLabel: 'Favorite'),
+        child: AppIcon(AppIcons.starFilled, size: 16, color: colors.primary, semanticLabel: 'Favorite'),
       ),
     );
   }

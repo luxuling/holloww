@@ -5,6 +5,7 @@ import '../utils/loaders.dart';
 import 'cover_grid.dart';
 import 'load_error.dart';
 import 'message_view.dart';
+import 'pattern_art.dart';
 
 // How close to the end the next page starts loading.
 const _itemsAhead = 12;
@@ -22,7 +23,7 @@ class MangaGrid extends StatelessWidget {
       final error = loader.error;
       if (loader.isEmpty) {
         return const MessageView(
-          icon: Icons.search_off,
+          pattern: Pattern.squares,
           title: 'Nothing found',
           message: 'Try another title or another source.',
         );
@@ -56,7 +57,7 @@ class MangaGrid extends StatelessWidget {
         ),
         if (error != null)
           SliverToBoxAdapter(
-            child: LoadError(error: error, onRetry: loader.loadNext),
+            child: LoadError(error: error, onRetry: loader.loadNext, showArt: false),
           )
         else if (loader.isLoading)
           const SliverToBoxAdapter(
@@ -65,6 +66,7 @@ class MangaGrid extends StatelessWidget {
               child: Center(child: CircularProgressIndicator()),
             ),
           ),
+        SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom)),
       ],
     );
   }

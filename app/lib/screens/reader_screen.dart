@@ -9,8 +9,10 @@ import '../models/reader_mode.dart';
 import '../services/content_service.dart';
 import '../services/library_service.dart';
 import '../services/page_images.dart';
+import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
 import '../utils/loaders.dart';
+import '../widgets/app_icon.dart';
 import '../widgets/load_error.dart';
 import '../widgets/reader/paged_view.dart';
 import '../widgets/reader/reader_view.dart';
@@ -53,7 +55,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   static const _announceTime = Duration(seconds: 2);
 
   // Always dark, because pages are easier to read against black.
-  static final _theme = buildTheme(Brightness.dark).copyWith(scaffoldBackgroundColor: Colors.black);
+  static final _theme = buildTheme(background: Colors.black);
 
   final _focus = FocusNode();
   late final AppLifecycleListener _lifecycle;
@@ -386,7 +388,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       actions: [
         PopupMenuButton<ReaderMode>(
           tooltip: 'Reading mode',
-          icon: const Icon(Icons.chrome_reader_mode_outlined),
+          icon: const AppIcon(AppIcons.swapVertical),
           initialValue: _mode,
           onSelected: _setMode,
           itemBuilder: (_) => [
@@ -411,7 +413,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
             IconButton(
               tooltip: 'Previous chapter',
               onPressed: _hasPrevious ? () => _openChapter(_index + 1) : null,
-              icon: const Icon(Icons.skip_previous),
+              icon: const AppIcon(AppIcons.previous),
             ),
             Expanded(
               child: _PageSlider(
@@ -428,7 +430,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
             IconButton(
               tooltip: 'Next chapter',
               onPressed: _hasNext ? () => _openChapter(_index - 1) : null,
-              icon: const Icon(Icons.skip_next),
+              icon: const AppIcon(AppIcons.next),
             ),
           ],
         ),

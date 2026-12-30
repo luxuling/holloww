@@ -3,8 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/api_client.dart';
 import '../services/session_controller.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_text.dart';
 import '../utils/error_message.dart';
 import '../widgets/form_panel.dart';
+import '../widgets/labeled_field.dart';
 import '../widgets/password_field.dart';
 
 enum _Step { signIn, signUp, resetPassword, enterCode }
@@ -76,7 +79,6 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final (title, description) = switch (_step) {
       _Step.signIn when widget.expiredEmail != null => (
         'Sign in again',
@@ -105,9 +107,12 @@ class _AuthScreenState extends State<AuthScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Semantics(header: true, child: Text(title, style: text.headlineSmall)),
+                  Semantics(
+                    header: true,
+                    child: Text(title, style: AppText.h1.copyWith(color: AppColors.white)),
+                  ),
                   const SizedBox(height: 8),
-                  SelectableText(description, style: text.bodyMedium),
+                  SelectableText(description, style: AppText.body.copyWith(color: AppColors.textSoft)),
                   const SizedBox(height: 24),
                   _buildForm(),
                 ],
@@ -184,16 +189,19 @@ class _EmailField extends StatelessWidget {
   final TextEditingController controller;
 
   @override
-  Widget build(BuildContext context) => TextFormField(
-    controller: controller,
-    autofocus: controller.text.isEmpty,
-    autocorrect: false,
-    keyboardType: TextInputType.emailAddress,
-    autofillHints: const [AutofillHints.username, AutofillHints.email],
-    textInputAction: TextInputAction.next,
-    validator: (value) =>
-        RegExp(r'^\S+@\S+\.\S+$').hasMatch((value ?? '').trim()) ? null : 'Enter an email address',
-    decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
+  Widget build(BuildContext context) => LabeledField(
+    label: 'Email',
+    child: TextFormField(
+      controller: controller,
+      autofocus: controller.text.isEmpty,
+      autocorrect: false,
+      keyboardType: TextInputType.emailAddress,
+      autofillHints: const [AutofillHints.username, AutofillHints.email],
+      textInputAction: TextInputAction.next,
+      validator: (value) =>
+          RegExp(r'^\S+@\S+\.\S+$').hasMatch((value ?? '').trim()) ? null : 'Enter an email address',
+      decoration: const InputDecoration(hintText: 'Your email address'),
+    ),
   );
 }
 
@@ -204,16 +212,19 @@ class _CodeField extends StatelessWidget {
   final VoidCallback onSubmitted;
 
   @override
-  Widget build(BuildContext context) => TextFormField(
-    controller: controller,
-    autofocus: true,
-    keyboardType: TextInputType.number,
-    autofillHints: const [AutofillHints.oneTimeCode],
-    textInputAction: TextInputAction.done,
-    onEditingComplete: keepFocus,
-    onFieldSubmitted: (_) => onSubmitted(),
-    validator: (value) =>
-        RegExp(r'^\d{6}$').hasMatch((value ?? '').trim()) ? null : 'Enter the 6 digits from the email',
-    decoration: const InputDecoration(labelText: 'Code', border: OutlineInputBorder()),
+  Widget build(BuildContext context) => LabeledField(
+    label: 'Code',
+    child: TextFormField(
+      controller: controller,
+      autofocus: true,
+      keyboardType: TextInputType.number,
+      autofillHints: const [AutofillHints.oneTimeCode],
+      textInputAction: TextInputAction.done,
+      onEditingComplete: keepFocus,
+      onFieldSubmitted: (_) => onSubmitted(),
+      validator: (value) =>
+          RegExp(r'^\d{6}$').hasMatch((value ?? '').trim()) ? null : 'Enter the 6 digits from the email',
+      decoration: const InputDecoration(hintText: 'The 6 digits from the email'),
+    ),
   );
 }

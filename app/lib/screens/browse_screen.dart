@@ -108,7 +108,7 @@ class _SourceBrowserState extends State<_SourceBrowser> {
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 spacing: 8,
                 children: [

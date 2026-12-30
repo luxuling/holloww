@@ -4,11 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:holloww/app.dart';
 import 'package:holloww/services/session_controller.dart';
 import 'package:holloww/services/update_service.dart';
+import 'package:holloww/theme/app_colors.dart';
+import 'package:holloww/theme/app_text.dart';
+import 'package:holloww/widgets/app_navigation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_server.dart';
+import '../helpers/navigation.dart';
 
 void main() {
   late SessionController session;
@@ -30,15 +34,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder title(String text) => find.descendant(of: find.byType(AppBar), matching: find.text(text));
+  Finder title(String text) => find.byWidgetPredicate(
+    (widget) => widget is Text && widget.data == text && widget.style?.fontSize == AppText.h1.fontSize,
+  );
 
   testWidgets('phone width uses bottom navigation and opens every section', (tester) async {
     await pumpApp(tester, const Size(360, 800));
-    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(Sidebar), findsNothing);
     expect(find.text('Your library is empty'), findsOneWidget);
 
     for (final label in ['History', 'Browse', 'Settings', 'Library']) {
-      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(label)));
+      await tester.tap(find.descendant(of: find.byType(FloatingNavigation), matching: navigationIcon(label)));
       await tester.pumpAndSettle();
       expect(title(label), findsOneWidget);
     }
@@ -46,13 +52,13 @@ void main() {
 
   testWidgets('desktop width uses side navigation and keeps the section on resize', (tester) async {
     await pumpApp(tester, const Size(1280, 720));
-    expect(find.byType(NavigationBar), findsNothing);
-    await tester.tap(find.descendant(of: find.byType(NavigationRail), matching: find.text('History')));
+    expect(find.byType(FloatingNavigation), findsNothing);
+    await tester.tap(find.descendant(of: find.byType(Sidebar), matching: find.text('History')));
     await tester.pumpAndSettle();
 
     tester.view.physicalSize = const Size(400, 720);
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(FloatingNavigation), findsOneWidget);
     expect(title('History'), findsOneWidget);
   });
 
@@ -83,13 +89,21 @@ void main() {
     expect(find.text('View release'), findsNothing);
   });
 
-  testWidgets('follows the system theme', (tester) async {
+  testWidgets('desktop controls keep the size they have in the design', (tester) async {
+    await pumpApp(tester, const Size(1280, 720));
+    final item = find.descendant(of: find.byType(Sidebar), matching: find.byType(TextButton)).first;
+    expect(tester.getRect(item), const Rect.fromLTWH(28, 100, 176, 48));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('is dark in both system modes', (tester) async {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
     for (final brightness in Brightness.values) {
       tester.platformDispatcher.platformBrightnessTestValue = brightness;
       await pumpApp(tester, const Size(360, 800));
-      expect(Theme.of(tester.element(find.byType(AppBar))).brightness, brightness);
+      final theme = Theme.of(tester.element(find.byType(FloatingNavigation)));
+      expect(theme.brightness, Brightness.dark);
+      expect(theme.scaffoldBackgroundColor, AppColors.background);
     }
   });
 
