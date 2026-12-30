@@ -9,6 +9,8 @@ import '../widgets/app_icon.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/form_panel.dart';
 import '../widgets/password_field.dart';
+import '../widgets/pattern_art.dart';
+import '../widgets/section_page.dart';
 
 // Long enough to send what is left, short enough not to hold up someone without a connection.
 const _signOutSyncTime = Duration(seconds: 5);
@@ -45,33 +47,37 @@ class SettingsScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ListView(
-    children: [
-      ListTile(
-        leading: const AppIcon(AppIcons.user),
-        title: Text(account.email),
-        subtitle: const Text('Signed in'),
-      ),
-      _SyncTile(sync: account.sync),
-      const ListTile(
-        leading: AppIcon(AppIcons.shield),
-        title: Text('Privacy, terms and contact'),
-        subtitle: SelectableText('$policyAddress/privacy'),
-      ),
-      ListTile(
-        leading: const AppIcon(AppIcons.signOut),
-        title: const Text('Sign out'),
-        onTap: () => _signOut(context),
-      ),
-      ListTile(
-        leading: const AppIcon(AppIcons.trash),
-        title: const Text('Delete account'),
-        onTap: () => showAppSheet<void>(
-          context,
-          builder: (context) => _DeleteAccountDialog(session: session, email: account.email),
+  Widget build(BuildContext context) => SectionPage(
+    background: const HeaderPattern(Pattern.star, width: 265, top: -52, right: -51, opacity: 0.26),
+    child: ListView(
+      children: [
+        const SectionTitle('Settings'),
+        ListTile(
+          leading: const AppIcon(AppIcons.user),
+          title: Text(account.email),
+          subtitle: const Text('Signed in'),
         ),
-      ),
-    ],
+        _SyncTile(sync: account.sync),
+        const ListTile(
+          leading: AppIcon(AppIcons.shield),
+          title: Text('Privacy, terms and contact'),
+          subtitle: SelectableText('$policyAddress/privacy'),
+        ),
+        ListTile(
+          leading: const AppIcon(AppIcons.signOut),
+          title: const Text('Sign out'),
+          onTap: () => _signOut(context),
+        ),
+        ListTile(
+          leading: const AppIcon(AppIcons.trash),
+          title: const Text('Delete account'),
+          onTap: () => showAppSheet<void>(
+            context,
+            builder: (context) => _DeleteAccountDialog(session: session, email: account.email),
+          ),
+        ),
+      ],
+    ),
   );
 }
 

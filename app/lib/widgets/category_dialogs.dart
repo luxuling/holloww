@@ -1,28 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../database/app_database.dart';
 import '../services/library_service.dart';
-import '../theme/app_icons.dart';
-import 'app_icon.dart';
 import 'app_sheet.dart';
 import 'form_panel.dart';
 import 'labeled_field.dart';
 
 const _maxNameLength = 50;
 
-Future<void> showCategoryPicker(
-  BuildContext context, {
-  required LibraryService library,
-  required LibraryEntry entry,
-}) async {
-  final existing = await library.getCategories();
-  if (!context.mounted) return;
-
-  await showAppSheet<void>(
-    context,
-    builder: (_) => _CategoryPicker(library: library, entry: entry, existing: existing),
-  );
-}
+Future<void> showNewCategory(BuildContext context, {required Future<void> Function(String name) onCreate}) =>
+    showAppSheet<void>(
+      context,
+      builder: (_) => _NameSheet(title: 'New category', submitLabel: 'Add', onSubmit: onCreate),
+    );
 
 Future<void> showRenameCategory(
   BuildContext context, {
@@ -31,7 +20,15 @@ Future<void> showRenameCategory(
   required ValueChanged<String> onRenamed,
 }) => showAppSheet<void>(
   context,
-  builder: (_) => _RenameDialog(library: library, name: name, onRenamed: onRenamed),
+  builder: (_) => _NameSheet(
+    title: 'Rename category',
+    submitLabel: 'Rename',
+    initialName: name,
+    onSubmit: (newName) async {
+      await library.renameCategory(name, newName);
+      onRenamed(newName);
+    },
+  ),
 );
 
 Future<void> showDeleteCategory(
@@ -48,49 +45,25 @@ Future<void> showDeleteCategory(
   if (confirmed) await library.deleteCategory(name);
 }
 
-class _NameField extends StatelessWidget {
-  const _NameField({
-    required this.controller,
-    required this.label,
-    required this.onSubmitted,
-    this.isRequired = true,
+class _NameSheet extends StatefulWidget {
+  const _NameSheet({
+    required this.title,
+    required this.submitLabel,
+    required this.onSubmit,
+    this.initialName = '',
   });
 
-  final TextEditingController controller;
-  final String label;
-  final VoidCallback onSubmitted;
-  final bool isRequired;
+  final String title;
+  final String submitLabel;
+  final String initialName;
+  final Future<void> Function(String name) onSubmit;
 
   @override
-  Widget build(BuildContext context) => LabeledField(
-    label: label,
-    child: TextFormField(
-      controller: controller,
-      autofocus: isRequired,
-      maxLength: _maxNameLength,
-      onEditingComplete: () {},
-      onFieldSubmitted: (_) => onSubmitted(),
-      validator: (value) => isRequired && (value ?? '').trim().isEmpty ? 'Enter a name' : null,
-      decoration: const InputDecoration(hintText: 'Name', counterText: ''),
-    ),
-  );
+  State<_NameSheet> createState() => _NameSheetState();
 }
 
-class _CategoryPicker extends StatefulWidget {
-  const _CategoryPicker({required this.library, required this.entry, required this.existing});
-
-  final LibraryService library;
-  final LibraryEntry entry;
-  final List<String> existing;
-
-  @override
-  State<_CategoryPicker> createState() => _CategoryPickerState();
-}
-
-class _CategoryPickerState extends State<_CategoryPicker> {
-  final _name = TextEditingController();
-  late final _options = [...widget.existing];
-  late final _selected = {...widget.entry.categories};
+class _NameSheetState extends State<_NameSheet> {
+  late final _name = TextEditingController(text: widget.initialName);
 
   @override
   void dispose() {
@@ -98,108 +71,38 @@ class _CategoryPickerState extends State<_CategoryPicker> {
     super.dispose();
   }
 
-  void _addTyped() {
-    final name = _name.text.trim();
-    if (name.isEmpty) return;
-
-    setState(() {
-      final known = _options.where((option) => option.toLowerCase() == name.toLowerCase()).firstOrNull;
-      if (known == null) _options.add(name);
-      _selected.add(known ?? name);
-      _name.clear();
-    });
-  }
-
   Future<void> _save() async {
-    _addTyped();
-    await widget.library.setCategories(widget.entry.info, _selected.toList()..sort());
+    await widget.onSubmit(_name.text.trim());
     if (mounted) Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) => SheetPanel(
-    title: 'Categories',
+    title: widget.title,
     children: [
       FormPanel(
-        submitLabel: 'Save',
+        submitLabel: widget.submitLabel,
         onSubmit: _save,
-        fields: (_) => [
-          if (_options.isNotEmpty)
-            Column(
-              children: [
-                for (final option in _options)
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(option),
-                    value: _selected.contains(option),
-                    onChanged: (checked) =>
-                        setState(() => checked! ? _selected.add(option) : _selected.remove(option)),
-                  ),
-              ],
+        fields: (submit) => [
+          LabeledField(
+            label: 'Name',
+            child: TextFormField(
+              controller: _name,
+              autofocus: true,
+              maxLength: _maxNameLength,
+              onEditingComplete: () {},
+              onFieldSubmitted: (_) => submit(),
+              validator: (value) => (value ?? '').trim().isEmpty ? 'Enter a name' : null,
+              decoration: const InputDecoration(hintText: 'Name of the category', counterText: ''),
             ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: _NameField(
-                  controller: _name,
-                  label: 'New category',
-                  onSubmitted: _addTyped,
-                  isRequired: false,
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton(tooltip: 'Add category', onPressed: _addTyped, icon: const AppIcon(AppIcons.add)),
-            ],
           ),
         ],
         actions: ({required enabled, required run}) => [
           const SizedBox(height: 8),
-          TextButton(onPressed: enabled ? () => Navigator.pop(context) : null, child: const Text('Cancel')),
-        ],
-      ),
-    ],
-  );
-}
-
-class _RenameDialog extends StatefulWidget {
-  const _RenameDialog({required this.library, required this.name, required this.onRenamed});
-
-  final LibraryService library;
-  final String name;
-  final ValueChanged<String> onRenamed;
-
-  @override
-  State<_RenameDialog> createState() => _RenameDialogState();
-}
-
-class _RenameDialogState extends State<_RenameDialog> {
-  late final _name = TextEditingController(text: widget.name);
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    final name = _name.text.trim();
-    await widget.library.renameCategory(widget.name, name);
-    widget.onRenamed(name);
-    if (mounted) Navigator.pop(context);
-  }
-
-  @override
-  Widget build(BuildContext context) => SheetPanel(
-    title: 'Rename category',
-    children: [
-      FormPanel(
-        submitLabel: 'Rename',
-        onSubmit: _save,
-        fields: (submit) => [_NameField(controller: _name, label: 'Name', onSubmitted: submit)],
-        actions: ({required enabled, required run}) => [
-          const SizedBox(height: 8),
-          TextButton(onPressed: enabled ? () => Navigator.pop(context) : null, child: const Text('Cancel')),
+          OutlinedButton(
+            onPressed: enabled ? () => Navigator.pop(context) : null,
+            child: const Text('Cancel'),
+          ),
         ],
       ),
     ],

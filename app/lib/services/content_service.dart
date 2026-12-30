@@ -4,11 +4,13 @@ import '../models/content.dart';
 import 'api_client.dart';
 
 class ContentService {
-  const ContentService(this._api);
+  ContentService(this._api);
 
   final ApiClient _api;
 
-  Future<List<Source>> getSources() async => parseList(await _get(['sources']), Source.fromJson);
+  List<Source>? _sources;
+
+  Future<List<Source>> getSources() async => _sources ??= parseList(await _get(['sources']), Source.fromJson);
 
   Future<MangaPage> list(String sourceId, MangaSort sort, int page) async => MangaPage.fromJson(
     await _get(['sources', sourceId, 'manga'], {'sort': sort.name, 'page': '$page'}) as Json,

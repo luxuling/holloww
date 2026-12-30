@@ -1,14 +1,17 @@
 import 'dart:convert';
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holloww/app.dart';
 import 'package:holloww/services/session_controller.dart';
 import 'package:holloww/widgets/manga_grid.dart';
+import 'package:holloww/widgets/site_select.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_server.dart';
 import '../helpers/navigation.dart';
+import '../helpers/window.dart';
 
 http.Response respond(Object body, [int status = 200]) =>
     http.Response.bytes(utf8.encode(jsonEncode(body)), status);
@@ -66,11 +69,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> tapTooltip(WidgetTester tester, String tooltip) async {
+    await tester.tap(find.byTooltip(tooltip));
+    await tester.pumpAndSettle();
+  }
+
   // A stream only closes in real time, which widget tests otherwise replace.
   Future<List<T>> readNow<T>(WidgetTester tester, Stream<List<T>> stream) async =>
       (await tester.runAsync(() => stream.first))!;
 
   Future<void> openBrowse(WidgetTester tester) async {
+    useWindow(tester, const Size(800, 1200));
     await tester.pumpWidget(HollowwApp(session: session));
     await tester.pumpAndSettle();
     await tapText(tester, 'Browse');
@@ -82,6 +91,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> chooseSite(WidgetTester tester, String name) async {
+    await tester.tap(find.byType(SiteSelect));
+    await tester.pumpAndSettle();
+    await tapText(tester, name);
+  }
+
   Future<void> openOnePiece(WidgetTester tester) async {
     await openBrowse(tester);
     await search(tester, 'piece');
@@ -89,9 +104,9 @@ void main() {
   }
 
   Future<void> choose(WidgetTester tester, String chapter, String action) async {
-    await tester.ensureVisible(find.byTooltip('Options for $chapter'));
+    await tester.ensureVisible(find.text(chapter));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Options for $chapter'));
+    await tester.longPress(find.text(chapter));
     await tester.pumpAndSettle();
     await tapText(tester, action);
   }
@@ -120,7 +135,7 @@ void main() {
     await tapText(tester, 'Latest');
     expect(find.text('latest-1-0'), findsOneWidget);
 
-    await tapText(tester, 'Brand New');
+    await chooseSite(tester, 'Brand New');
     expect(find.text('From the new site'), findsOneWidget);
     expect(find.text('latest-1-0'), findsNothing);
   });
@@ -153,7 +168,7 @@ void main() {
     await openBrowse(tester);
     expect(find.textContaining('This site has changed'), findsOneWidget);
 
-    await tapText(tester, 'Brand New');
+    await chooseSite(tester, 'Brand New');
     expect(find.text('From the new site'), findsOneWidget);
   });
 
@@ -170,24 +185,50 @@ void main() {
   testWidgets('details show facts and chapters, and the library button works both ways', (tester) async {
     await openOnePiece(tester);
     expect(find.text('One Piece – ワンピース'), findsOneWidget);
-    expect(find.text('Ongoing, Action, Comedy'), findsOneWidget);
-    expect(find.text('Pirates.'), findsOneWidget);
-    expect(find.text('5 chapters'), findsOneWidget);
+    expect(find.text('From Komiku'), findsOneWidget);
+    expect(find.text('5 ch.'), findsOneWidget);
+    await tapText(tester, 'About');
+    for (final fact in ['Pirates.', 'Ongoing', 'Komiku', '5', 'Action, Comedy']) {
+      expect(find.text(fact), findsOneWidget);
+    }
+    expect(find.text('Categories'), findsNothing);
 
     final library = (session.value as SignedIn).library;
-    await tapText(tester, 'Add to library');
+    await tapTooltip(tester, 'Add to library');
     expect((await readNow(tester, library.watchLibrary())).single.entry.title, 'One Piece – ワンピース');
-    await tapText(tester, 'In library');
+    await tapTooltip(tester, 'Remove from library');
     expect(await readNow(tester, library.watchLibrary()), isEmpty);
+  });
+
+  testWidgets('the star saves a manga that is not in the library yet', (tester) async {
+    await openOnePiece(tester);
+    await tapTooltip(tester, 'Add to favorites');
+
+    final library = (session.value as SignedIn).library;
+    expect((await readNow(tester, library.watchLibrary())).single.entry.favorite, isTrue);
+    expect(find.byTooltip('Remove from library'), findsOneWidget);
+    await tapTooltip(tester, 'Remove from favorites');
+    expect((await readNow(tester, library.watchLibrary())).single.entry.favorite, isFalse);
+  });
+
+  testWidgets('screen readers can mark chapters without a long press', (tester) async {
+    final handle = tester.ensureSemantics();
+    await openOnePiece(tester);
+    final data = tester.getSemantics(find.text('Chapter 3')).getSemanticsData();
+    expect(
+      [for (final id in data.customSemanticsActionIds!) CustomSemanticsAction.getAction(id)!.label],
+      ['Mark as read', 'Mark this and earlier as read'],
+    );
+    handle.dispose();
   });
 
   testWidgets('chapters can be marked read and unread, alone or with earlier ones', (tester) async {
     await openOnePiece(tester);
     await choose(tester, 'Chapter 3', 'Mark this and earlier as read');
-    expect(find.textContaining('Read, '), findsNWidgets(3));
+    expect(find.text('Finished'), findsNWidgets(3));
 
     await choose(tester, 'Chapter 2', 'Mark as unread');
-    expect(find.textContaining('Read, '), findsNWidgets(2));
+    expect(find.text('Finished'), findsNWidgets(2));
     expect(await readNow(tester, (session.value as SignedIn).library.watchHistory()), isEmpty);
   });
 
@@ -195,15 +236,17 @@ void main() {
     final library = (session.value as SignedIn).library;
     await library.addToLibrary((sourceId: 'komiku', mangaKey: 'one piece', title: 'Saved', coverUrl: null));
     server.offline = true;
+    useWindow(tester, const Size(800, 1200));
     await tester.pumpWidget(HollowwApp(session: session));
     await tester.pumpAndSettle();
     await tapText(tester, 'Saved');
-    expect(find.text('In library'), findsOneWidget);
+    expect(find.byTooltip('Remove from library'), findsOneWidget);
+    expect(find.text('From Komiku'), findsOneWidget);
     expect(find.textContaining("Can't reach the server"), findsOneWidget);
 
     server.offline = false;
     await tapText(tester, 'Try again');
-    expect(find.text('5 chapters'), findsOneWidget);
+    expect(find.text('5 ch.'), findsOneWidget);
     expect((await readNow(tester, library.watchLibrary())).single.entry.title, 'One Piece – ワンピース');
   });
 
@@ -217,15 +260,39 @@ void main() {
   });
 
   testWidgets('fits a small phone with large text', (tester) async {
-    tester.view.physicalSize = const Size(320, 568);
-    tester.view.devicePixelRatio = 1;
+    useWindow(tester, const Size(320, 568));
     tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(HollowwApp(session: session));
     await tester.pumpAndSettle();
     await tester.tap(navigationIcon('Browse'));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a phone chooses the site in a sheet', (tester) async {
+    useWindow(tester, const Size(320, 568));
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(HollowwApp(session: session));
+    await tester.pumpAndSettle();
+    await tester.tap(navigationIcon('Browse'));
+    await tester.pumpAndSettle();
+    await chooseSite(tester, 'Brand New');
+    expect(find.text('From the new site'), findsOneWidget);
+
+    await tapText(tester, 'From the new site');
+    expect(find.text('From Brand New'), findsOneWidget);
+    Color barColor() => tester
+        .widget<ColoredBox>(
+          find.ancestor(of: find.byTooltip('Back'), matching: find.byType(ColoredBox)).first,
+        )
+        .color;
+    expect(barColor().a, 0);
+    await tester.drag(find.byType(CustomScrollView).last, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(barColor().a, 1);
+    await tapText(tester, 'About');
     expect(tester.takeException(), isNull);
   });
 }

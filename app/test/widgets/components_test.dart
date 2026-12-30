@@ -5,7 +5,7 @@ import 'package:holloww/theme/app_theme.dart';
 import 'package:holloww/widgets/app_icon.dart';
 import 'package:holloww/widgets/app_menu.dart';
 import 'package:holloww/widgets/app_sheet.dart';
-import 'package:holloww/widgets/folder_tabs.dart';
+import 'package:holloww/widgets/sliver_folder.dart';
 import 'package:holloww/widgets/round_icon_button.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -78,7 +78,7 @@ void main() {
       AppMenu(
         entries: [
           for (final label in ['One', 'Two'])
-            (label: label, isSelected: label == 'One', onSelected: () => chosen.add(label)),
+            (label: label, leading: null, isSelected: label == 'One', onSelected: () => chosen.add(label)),
         ],
         builder: (_, toggle) => RoundIconButton(icon: AppIcons.sort, tooltip: 'Sort', onPressed: toggle),
       ),
@@ -108,11 +108,15 @@ void main() {
       await pump(
         tester,
         StatefulBuilder(
-          builder: (context, setState) => FolderTabs(
-            labels: ('Library', 'Favorites'),
-            selected: selected,
-            onSelected: (index) => setState(() => selected = index),
-            child: Text('Tab $selected'),
+          builder: (context, setState) => CustomScrollView(
+            slivers: [
+              SliverFolder(
+                labels: ('Library', 'Favorites'),
+                selected: selected,
+                onSelected: (index) => setState(() => selected = index),
+                slivers: [SliverToBoxAdapter(child: Text('Tab $selected'))],
+              ),
+            ],
           ),
         ),
         size: size,

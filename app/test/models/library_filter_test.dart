@@ -22,6 +22,7 @@ LibraryItem item(
     addedAt: added,
   ),
   lastReadAt: lastRead,
+  lastChapter: null,
 );
 
 final items = [
@@ -47,6 +48,7 @@ void main() {
   test('filters combine', () {
     expect(titles(const LibraryFilter(category: 'Weekly')), ['One Piece', 'solo Leveling']);
     expect(titles(const LibraryFilter(favoritesOnly: true)), ['One Piece']);
+    expect(titles(const LibraryFilter(category: 'Weekly', favoritesOnly: true)), ['One Piece']);
     expect(titles(const LibraryFilter(category: 'Weekly', query: 'solo')), ['solo Leveling']);
   });
 

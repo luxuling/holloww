@@ -6,7 +6,10 @@ import '../services/library_service.dart';
 import '../utils/loaders.dart';
 import '../widgets/load_error.dart';
 import '../widgets/manga_grid.dart';
+import '../widgets/pattern_art.dart';
 import '../widgets/search_field.dart';
+import '../widgets/section_page.dart';
+import '../widgets/site_select.dart';
 import '../widgets/sort_menu.dart';
 
 typedef OpenManga = void Function(MangaInfo manga);
@@ -31,17 +34,35 @@ class _BrowseScreenState extends State<BrowseScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _sources,
-    builder: (context, _) => switch ((_sources.value, _sources.error)) {
-      (final sources?, _) when sources.isNotEmpty => _SourceBrowser(
-        content: widget.content,
-        sources: sources,
-        onOpen: widget.onOpen,
-      ),
-      (_, final error?) => LoadError(error: error, onRetry: _sources.load),
-      _ => const Center(child: CircularProgressIndicator()),
-    },
+  Widget build(BuildContext context) => SectionPage(
+    background: HeaderPattern(
+      Pattern.squares,
+      width: 265,
+      top: -48,
+      right: -36,
+      opacity: 0.3,
+      fadeStart: isWideLayout(context) ? 10 : 110,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Browse'),
+        Expanded(
+          child: ListenableBuilder(
+            listenable: _sources,
+            builder: (context, _) => switch ((_sources.value, _sources.error)) {
+              (final sources?, _) when sources.isNotEmpty => _SourceBrowser(
+                content: widget.content,
+                sources: sources,
+                onOpen: widget.onOpen,
+              ),
+              (_, final error?) => LoadError(error: error, onRetry: _sources.load),
+              _ => const LoadingGrid(),
+            },
+          ),
+        ),
+      ],
+    ),
   );
 }
 
@@ -57,6 +78,8 @@ class _SourceBrowser extends StatefulWidget {
 }
 
 class _SourceBrowserState extends State<_SourceBrowser> {
+  // Keeps the typed text when the window changes between its two layouts.
+  final _searchKey = GlobalKey();
   late Source _source = widget.sources.first;
   late PagedLoader<MangaSummary> _results = _createLoader();
   MangaSort _sort = MangaSort.popular;
@@ -97,40 +120,11 @@ class _SourceBrowserState extends State<_SourceBrowser> {
 
   @override
   Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      SearchField(
-        hint: 'Search ${_source.name}',
-        delay: const Duration(milliseconds: 400),
-        onChanged: (query) => _change(query: query),
-      ),
-      Row(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                spacing: 8,
-                children: [
-                  for (final source in widget.sources)
-                    ChoiceChip(
-                      label: Text(source.name),
-                      showCheckmark: false,
-                      selected: source == _source,
-                      onSelected: (_) => source == _source ? null : _change(source: source),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          if (_query.isEmpty)
-            SortMenu(
-              value: _sort,
-              options: MangaSort.values,
-              labelOf: (sort) => sort.label,
-              onChanged: (sort) => _change(sort: sort),
-            ),
-        ],
+      Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, isWideLayout(context) ? 24 : 20),
+        child: isWideLayout(context) ? _buildWideControls() : _buildControls(),
       ),
       Expanded(
         child: MangaGrid(
@@ -145,5 +139,51 @@ class _SourceBrowserState extends State<_SourceBrowser> {
         ),
       ),
     ],
+  );
+
+  Widget _buildWideControls() => Row(
+    spacing: 16,
+    children: [
+      _buildSiteSelect(),
+      Expanded(child: _buildSearch(height: 44)),
+      if (_query.isEmpty) _buildSort(),
+    ],
+  );
+
+  Widget _buildControls() => Column(
+    spacing: 14,
+    children: [
+      _buildSearch(height: 52),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(child: _buildSiteSelect()),
+          if (_query.isEmpty) _buildSort(),
+        ],
+      ),
+    ],
+  );
+
+  Widget _buildSearch({required double height}) => SearchField(
+    key: _searchKey,
+    hint: 'Search ${_source.name}',
+    height: height,
+    delay: const Duration(milliseconds: 400),
+    onChanged: (query) => _change(query: query),
+  );
+
+  Widget _buildSiteSelect() => SiteSelect(
+    sources: widget.sources,
+    selected: _source,
+    onSelected: (source) {
+      if (source != _source) _change(source: source);
+    },
+  );
+
+  Widget _buildSort() => SortMenu(
+    value: _sort,
+    options: MangaSort.values,
+    labelOf: (sort) => sort.label,
+    onChanged: (sort) => _change(sort: sort),
   );
 }

@@ -9,7 +9,7 @@ import '../models/reader_mode.dart';
 typedef MangaInfo = ({String sourceId, String mangaKey, String title, String? coverUrl});
 typedef ChapterInfo = ({String key, String name, double number});
 typedef HistoryItem = ({MangaInfo manga, ChapterProgress progress});
-typedef LibraryItem = ({LibraryEntry entry, int? lastReadAt});
+typedef LibraryItem = ({LibraryEntry entry, int? lastReadAt, double? lastChapter});
 
 class LibraryService {
   LibraryService(this._db, {this._clock = DateTime.now});
@@ -22,14 +22,18 @@ class LibraryService {
   // An edit must stay newer than the version it replaces, even when this device's clock is slow.
   int _editTime(int? previous) => previous == null ? _now : max(_now, previous + 1);
 
+  // SQLite fills the chapter number from the row that holds the maximum.
   Stream<List<LibraryItem>> watchLibrary() => _db
       .customSelect(
         '''
-        select l.*, (
-          select max(p.last_read_at) from progress p
-          where p.source_id = l.source_id and p.manga_key = l.manga_key
-        ) as last_read_at
-        from library l where l.deleted = 0
+        select l.*, p.last_read_at, p.chapter_number as last_chapter
+        from library l
+        left join (
+          select source_id, manga_key, chapter_number, max(last_read_at) as last_read_at
+          from progress where last_read_at is not null
+          group by source_id, manga_key
+        ) p on p.source_id = l.source_id and p.manga_key = l.manga_key
+        where l.deleted = 0
         ''',
         readsFrom: {_db.library, _db.progress},
       )
@@ -37,7 +41,11 @@ class LibraryService {
       .map(
         (rows) => [
           for (final row in rows)
-            (entry: _db.library.map(row.data), lastReadAt: row.readNullable<int>('last_read_at')),
+            (
+              entry: _db.library.map(row.data),
+              lastReadAt: row.readNullable<int>('last_read_at'),
+              lastChapter: row.readNullable<double>('last_chapter'),
+            ),
         ],
       );
 
@@ -104,6 +112,11 @@ class LibraryService {
     }
   });
 
+  Future<void> addFavorite(MangaInfo manga) => _db.transaction(() async {
+    await addToLibrary(manga);
+    await setFavorite(manga, favorite: true);
+  });
+
   Future<void> setCategories(MangaInfo manga, List<String> categories) => _db.transaction(() async {
     if (await _findManga(manga) case final entry?) {
       await _edit(entry, LibraryCompanion(categories: Value(categories)));
@@ -153,11 +166,8 @@ class LibraryService {
     for (final row in rows) row.chapterKey: row,
   };
 
-  Future<List<String>> getCategories() async {
-    final entries = await (_db.select(_db.library)..where((row) => row.deleted.equals(false))).get();
-
-    return sortCategories(entries);
-  }
+  Stream<List<String>> watchCategories() =>
+      (_db.select(_db.library)..where((row) => row.deleted.equals(false))).watch().map(sortCategories);
 
   Future<ChapterProgress?> getProgress(MangaInfo manga, String chapterKey) =>
       (_selectProgress(manga)..where((row) => row.chapterKey.equals(chapterKey))).getSingleOrNull();
